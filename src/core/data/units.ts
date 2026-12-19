@@ -51,6 +51,6 @@ export const ARCHETYPES: Record<UnitArchetype, ArchetypeDef> = {
 export const ABILITY_COOLDOWN: Record<AbilityId, number> = {
   steady: 0,
   snapshot: 3,
-  suppress: 0,
+  suppress: 2, // every other turn, so two suppressors can't lock each other down forever
   revive: 0,
 };

@@ -37,6 +37,8 @@ export interface Terrain {
   edgeW: CoverLevel[];
 }
 
+export type SurfaceKind = 'road' | 'paving' | 'grass' | 'water';
+
 export interface PodSpawn {
   id: string;
   at: Vec2;
@@ -59,6 +61,8 @@ export interface MapGrid {
   spawns: { player: Vec2[]; pods: PodSpawn[] };
   /** Named tile sets: "evac", "objective", ... */
   zones: Record<string, Vec2[]>;
+  /** Ground look per tile. Rendering only; no effect on the rules. */
+  surface?: SurfaceKind[];
   landmarks?: { kind: 'clockTower' | 'cathedralTower'; at: Vec2 }[];
 }
 

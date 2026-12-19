@@ -1,0 +1,460 @@
+/* Flint, chalk and Roman brick: the materials St Albans is built from. */
+:root {
+  --ink: #12171a;
+  --flint: #1e262b;
+  --flint-2: #2b353b;
+  --line: #46525a;
+  --chalk: #ece6d8;
+  --muted: #a7afb0;
+  --brick: #b9523a;
+  --lamp: #ffd46b;
+  --sky: #8fc9ff;
+  --serif: 'Palatino Linotype', Palatino, 'Book Antiqua', 'Noto Serif', Georgia, serif;
+  --sl: env(safe-area-inset-left, 0px);
+  --sr: env(safe-area-inset-right, 0px);
+  --st: env(safe-area-inset-top, 0px);
+  --sb: env(safe-area-inset-bottom, 0px);
+}
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #161b1f;
+  color: var(--chalk);
+  font: 14px/1.3 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  display: block;
+}
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#hud button,
+.panel.open,
+.dialog.open {
+  pointer-events: auto;
+}
+
+button {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--flint);
+  color: var(--chalk);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:active {
+  background: var(--flint-2);
+}
+button:focus-visible {
+  outline: 3px solid var(--lamp);
+  outline-offset: 1px;
+}
+button.icon {
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+button.confirm {
+  background: var(--lamp);
+  border-color: var(--lamp);
+  color: #221a06;
+  font-weight: 700;
+}
+button:disabled {
+  opacity: 0.4;
+}
+
+/* ---------- Top ---------- */
+.top {
+  position: absolute;
+  top: calc(var(--st) + 8px);
+  left: calc(var(--sl) + 8px);
+  right: calc(var(--sr) + 8px);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.status {
+  background: rgb(18 23 26 / 0.86);
+  border-left: 4px solid var(--sky);
+  padding: 6px 12px 7px 10px;
+  align-self: flex-start;
+}
+.status.enemy {
+  border-color: var(--brick);
+}
+.status b {
+  display: block;
+  font: 700 17px/1.2 var(--serif);
+}
+.status span {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.status i {
+  color: var(--sky);
+  font-style: normal;
+}
+.tools {
+  display: flex;
+  gap: 6px;
+}
+.side {
+  position: absolute;
+  right: calc(var(--sr) + 8px);
+  top: calc(var(--st) + 64px);
+  display: grid;
+  gap: 6px;
+}
+
+.banner {
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  transform: translate(-50%, 6px);
+  width: max-content;
+  max-width: 86vw;
+  padding: 8px 20px;
+  background: rgb(18 23 26 / 0.9);
+  border-block: 2px solid var(--chalk);
+  font: 600 19px/1.3 var(--serif);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.banner.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* ---------- Bottom dock ---------- */
+.dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 calc(var(--sr) + 6px) calc(var(--sb) + 6px) calc(var(--sl) + 6px);
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+.row {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  max-width: 560px;
+}
+.cards,
+.actions {
+  display: flex;
+  gap: 4px;
+}
+.card {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 66px;
+  padding: 5px 7px;
+  text-align: left;
+  display: grid;
+  align-content: space-between;
+  overflow: hidden;
+}
+.card b {
+  font-size: 13.5px;
+  line-height: 1.1;
+}
+.card small {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+.card.sel {
+  border-color: var(--lamp);
+  box-shadow: inset 0 0 0 1px var(--lamp);
+}
+.card.spent b {
+  color: var(--muted);
+}
+.card.downed {
+  border-color: var(--brick);
+}
+.card.dead {
+  opacity: 0.45;
+}
+.hp {
+  display: flex;
+  gap: 1px;
+}
+.hp i {
+  flex: 1;
+  max-width: 9px;
+  height: 6px;
+  background: #3a454c;
+}
+.hp i.on {
+  background: var(--sky);
+}
+.foot {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  line-height: 1;
+}
+.ap {
+  color: var(--lamp);
+  letter-spacing: 1px;
+}
+.ammo {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.note {
+  color: #ff8f75;
+}
+
+.act {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 48px;
+  height: 58px;
+  padding: 0 1px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  font-size: 11.5px;
+  letter-spacing: -0.01em;
+}
+.act.off {
+  color: #6f7b81;
+  background: #192024;
+}
+.act.active {
+  border-color: var(--lamp);
+  color: var(--lamp);
+}
+.act em {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.act.end {
+  background: var(--brick);
+  border-color: var(--brick);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.05;
+  gap: 0;
+}
+.act.end.off {
+  background: #4c3029;
+  border-color: #4c3029;
+  color: #a98e86;
+}
+.act.end.ready {
+  box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--lamp);
+}
+
+.panel {
+  width: 100%;
+  max-width: 440px;
+  display: none;
+}
+.panel.open {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  background: rgb(18 23 26 / 0.94);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.head {
+  flex: 1;
+  min-width: 0;
+}
+.head b {
+  display: block;
+  font: 700 17px/1.2 var(--serif);
+}
+.head small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.info strong {
+  font-size: 30px;
+  line-height: 1;
+  color: var(--lamp);
+  font-variant-numeric: tabular-nums;
+}
+dl {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+  font-size: 13px;
+}
+dl div {
+  display: flex;
+  gap: 5px;
+}
+dt {
+  color: var(--muted);
+}
+dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.go {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 6px;
+}
+.go .confirm {
+  min-height: 54px;
+  font-size: 17px;
+}
+
+/* ---------- Dialogs ---------- */
+.dialog {
+  position: absolute;
+  inset: 0;
+  display: none;
+  overflow: auto;
+  padding: calc(var(--st) + 16px) calc(var(--sr) + 16px) calc(var(--sb) + 16px) calc(var(--sl) + 16px);
+  background: rgb(14 18 20 / 0.72);
+}
+.dialog.open {
+  display: grid;
+}
+.sheet {
+  margin: auto;
+  width: min(430px, 100%);
+  padding: 24px 22px 20px;
+  background: var(--flint);
+  border-top: 6px solid var(--brick);
+}
+.sheet h1 {
+  margin: 0;
+  font: 700 34px/1.1 var(--serif);
+  letter-spacing: 0.03em;
+}
+.sheet .lead {
+  margin: 6px 0 14px;
+  font: 400 17px/1.4 var(--serif);
+  color: #d5cfc0;
+}
+.sheet ul {
+  margin: 0 0 18px;
+  padding-left: 18px;
+  line-height: 1.5;
+}
+.sheet .buttons {
+  display: grid;
+  gap: 8px;
+}
+
+/* ---------- Landscape phones: everything on one row ---------- */
+@media (max-height: 500px) {
+  .row {
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: end;
+  }
+  .card {
+    height: 58px;
+    padding: 3px 6px;
+  }
+  .panel.open {
+    max-width: 640px;
+    grid-template-columns: 1fr auto;
+    gap: 6px 12px;
+    padding: 6px 8px;
+  }
+  .panel dl {
+    grid-column: 1;
+    font-size: 12px;
+  }
+  .panel .go {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    grid-template-columns: auto minmax(130px, 1fr);
+  }
+  .side {
+    grid-auto-flow: column;
+    top: calc(var(--st) + 62px);
+  }
+  .banner {
+    top: 14%;
+  }
+  .sheet {
+    width: min(640px, 100%);
+    padding: 14px 20px;
+  }
+  .sheet .buttons {
+    grid-auto-flow: column;
+  }
+}
+@media (min-width: 900px) and (min-height: 501px) {
+  .row {
+    max-width: 620px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .banner {
+    transition: none;
+  }
+}
+/* Seven 48px buttons have to fit on a 360px phone. */
+@media (max-width: 380px) {
+  .dock {
+    padding-inline: calc(var(--sl) + 4px) calc(var(--sr) + 4px);
+  }
+  .cards,
+  .actions {
+    gap: 2px;
+  }
+  .act {
+    font-size: 11px;
+    letter-spacing: -0.03em;
+  }
+  .card {
+    padding-inline: 5px;
+  }
+}

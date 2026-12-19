@@ -1,7 +1,17 @@
-// Phase 1 placeholder. Rendering, input and UI arrive in phase 2.
-import { VERSION } from './core';
+import { Session } from './app/session';
+import { buildTestGrid } from './missions/testGrid';
+import { Stage } from './render/stage';
+import './ui/style.css';
 
-const app = document.getElementById('app');
-if (app) {
-  app.textContent = `VERULAM core rules v${VERSION} — renderer coming in phase 2.`;
+const hud = document.getElementById('hud')!;
+
+try {
+  const stage = new Stage(document.getElementById('view') as HTMLCanvasElement);
+  const session = new Session(stage, buildTestGrid(), hud);
+  stage.start(() => {});
+  if (import.meta.env.DEV) Object.assign(window, { verulam: { stage, session } });
+} catch (err) {
+  console.error(err);
+  hud.innerHTML =
+    '<div class="dialog open"><div class="sheet"><h1>VERULAM</h1><p class="lead">This browser could not start 3D graphics. Check that hardware acceleration (WebGL 2) is turned on, then reload.</p></div></div>';
 }
