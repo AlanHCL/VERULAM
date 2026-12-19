@@ -64,7 +64,17 @@ export interface Dialog {
   foot?: string;
 }
 
+/** A second place that shows the same thing: the panel in the headset. */
+export interface HudMirror {
+  render(m: HudModel): void;
+  dialog(d: Dialog | null): void;
+  announce(text: string): void;
+}
+
 export class Hud {
+  private mirror: HudMirror | null = null;
+  private lastModel: HudModel | null = null;
+  private lastDialog: Dialog | null = null;
   private parts: Record<'top' | 'panel' | 'cards' | 'actions' | 'side' | 'dialog', HTMLElement>;
   private html = new Map<HTMLElement, string>();
   private banner: HTMLElement;
@@ -102,6 +112,13 @@ export class Hud {
     });
   }
 
+  /** Starts mirroring, beginning with whatever is on show. Null stops it. */
+  attach(m: HudMirror | null): void {
+    this.mirror = m;
+    if (this.lastModel) m?.render(this.lastModel);
+    m?.dialog(this.lastDialog);
+  }
+
   private put(el: HTMLElement, html: string): void {
     if (this.html.get(el) === html) return;
     this.html.set(el, html);
@@ -109,6 +126,8 @@ export class Hud {
   }
 
   render(m: HudModel): void {
+    this.lastModel = m;
+    this.mirror?.render(m);
     this.put(
       this.parts.top,
       `<div class="status ${m.enemyTurn ? 'enemy' : ''}">
@@ -177,6 +196,7 @@ export class Hud {
 
   /** Short message across the middle of the screen. */
   announce(text: string): void {
+    this.mirror?.announce(text);
     this.banner.textContent = text;
     this.banner.classList.add('show');
     clearTimeout(this.bannerTimer);
@@ -185,6 +205,8 @@ export class Hud {
 
   /** `focus` names the button to focus; by default the primary one. */
   dialog(d: Dialog | null, focus?: string): void {
+    this.lastDialog = d;
+    this.mirror?.dialog(d);
     this.parts.dialog.classList.toggle('open', !!d);
     this.root.classList.toggle('front', !!d?.front);
     if (d?.front && !this.art.firstChild) this.art.innerHTML = titleArt();

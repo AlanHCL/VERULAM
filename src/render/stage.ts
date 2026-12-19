@@ -16,7 +16,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import type { BufferGeometry } from 'three';
+import type { BufferGeometry, PerspectiveCamera, Ray } from 'three';
 import { grid } from '../core';
 import type { GameState, MapGrid, Vec2 } from '../core';
 import { CameraRig } from './camera';
@@ -27,6 +27,18 @@ import { groundY, LEVEL, TerrainView } from './terrain';
 import { UnitView } from './units';
 
 type FxMesh = Mesh<BufferGeometry, MeshBasicMaterial>;
+
+/** Takes over the camera while the game is shown in a headset (see src/xr). */
+export interface XrView {
+  readonly camera: PerspectiveCamera;
+  /** Board units per CSS pixel, for labels. */
+  readonly pxToBoard: number;
+  /** Ground-plane direction from the board to the viewer, and how steeply they look down. */
+  readonly toCamera: { x: number; z: number };
+  readonly slope: number;
+  update(time: number, dt: number, frame: XRFrame): void;
+  pulse(ms: number): void;
+}
 
 export class Stage {
   readonly renderer: WebGLRenderer;
@@ -40,6 +52,8 @@ export class Stage {
   units = new Map<string, UnitView>();
   /** Set while the main menu hides the board, so phones don't waste battery drawing it. */
   covered = false;
+  /** Set while in a headset. */
+  xr: XrView | null = null;
   private map!: MapGrid;
   private last = 0;
   private pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -72,6 +86,8 @@ export class Stage {
       const v = new UnitView(u.id, u);
       this.units.set(u.id, v);
       this.placeUnit(u.id, u.pos);
+      // Everyone starts out facing across the map, not off its edge.
+      v.face(0, u.pos.y < map.height / 2 ? 1 : -1);
       v.fallen = u.life === 'downed' ? 1 : 0;
       this.board.add(v.group);
     }
@@ -81,6 +97,7 @@ export class Stage {
   }
 
   resize(): void {
+    if (this.renderer.xr.isPresenting) return; // the headset decides
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.renderer.setSize(w, h, false);
@@ -92,22 +109,75 @@ export class Stage {
   }
 
   start(onFrame: () => void): void {
-    this.renderer.setAnimationLoop((ms) => {
+    this.renderer.setAnimationLoop((ms, frame) => {
       const dt = this.last ? (ms - this.last) / 1000 : 0.016;
       this.last = ms;
-      this.adapt(dt);
+      if (!this.xr) this.adapt(dt);
       const step = Math.min(dt, 0.1);
       const time = ms / 1000;
       this.clock.update(step);
-      if (!this.rig) return; // nothing loaded yet
-      this.rig.update(step);
-      this.terrain.update(step);
-      const labelScale = this.rig.unitsFor(78);
-      this.overlay.update(time, this.rig.unitsFor(30));
-      for (const v of this.units.values()) if (v.group.visible) v.update(time, step, labelScale);
+      if (this.xr && frame) this.xr.update(time, step, frame);
+      if (this.loaded) {
+        this.rig.update(step);
+        this.terrain.update(step);
+        const labelScale = this.unitsFor(78);
+        this.overlay.update(time, this.unitsFor(30));
+        for (const v of this.units.values()) if (v.group.visible) v.update(time, step, labelScale);
+      }
       onFrame();
-      if (!this.covered) this.renderer.render(this.scene, this.rig.camera);
+      if (this.xr) this.renderer.render(this.scene, this.xr.camera);
+      else if (this.loaded && !this.covered) this.renderer.render(this.scene, this.rig.camera);
     });
+  }
+
+  get loaded(): boolean {
+    return !!this.map;
+  }
+
+  get boardSize(): { w: number; h: number } | null {
+    return this.map ? { w: this.map.width, h: this.map.height } : null;
+  }
+
+  /** Board units covered by `px` CSS pixels, or the headset's equivalent. */
+  private unitsFor(px: number): number {
+    return this.xr ? px * this.xr.pxToBoard : this.rig.unitsFor(px);
+  }
+
+  /** Where the viewer is, for cutting away buildings. */
+  get viewer(): { toCamera: { x: number; z: number }; slope: number } {
+    return this.xr ?? this.rig;
+  }
+
+  /** Left–right position of a point on the board as the player sees it, -1 to 1. */
+  panOf(p: Vector3): number {
+    if (!this.xr) return (this.rig.toScreen(p.x, p.y, p.z).x / window.innerWidth) * 2 - 1;
+    const v = this.board.localToWorld(p.clone()).applyMatrix4(this.xr.camera.matrixWorldInverse);
+    return v.x / (Math.hypot(v.x, v.z) || 1);
+  }
+
+  /** Average position of the squad, in tiles. */
+  squadCentre(): Vec2 | null {
+    const all = [...this.units.values()].filter((v) => v.faction === 'player');
+    if (!all.length) return null;
+    const sum = all.reduce((a, v) => ({ x: a.x + v.group.position.x, y: a.y + v.group.position.z }), { x: 0, y: 0 });
+    return { x: sum.x / all.length, y: sum.y / all.length };
+  }
+
+  /** A clear spot just behind a soldier's shoulder, and the way they face, in tiles. */
+  overShoulder(id: string): { stand: { x: number; y: number; z: number }; facing: { x: number; z: number } } {
+    const v = this.units.get(id)!;
+    const { x, y, z } = v.group.position;
+    const f = v.facing;
+    const { map } = this;
+    for (const [back, side] of [[1.1, 0.5], [1.1, -0.5], [0.7, 0.5], [0.7, -0.5], [0.3, 0.55], [0.3, -0.55]] as const) {
+      const px = x - f.x * back - f.z * side;
+      const pz = z - f.z * back + f.x * side;
+      const [tx, ty] = [Math.floor(px), Math.floor(pz)];
+      // Standing just off the edge of the board is fine; inside a wall or a stall is not.
+      const off = !grid.inBounds(map, tx, ty);
+      if (off || map.terrain.kind[grid.toIndex(map, tx, ty)] === 0) return { stand: { x: px, y, z: pz }, facing: f };
+    }
+    return { stand: { x, y, z }, facing: f };
   }
 
   /** Drops the resolution a notch if the device keeps missing ~50 fps. */
@@ -153,6 +223,42 @@ export class Stage {
       }
     }
     return best;
+  }
+
+  /**
+   * What a ray in room space points at. `slack` widens soldiers, in metres, because on a
+   * table-top board they are only a couple of centimetres tall.
+   */
+  pickRay(world: Ray, slack: number): { unit: string | null; tile: Vec2 | null; point: Vector3 } | null {
+    const inv = this.board.matrixWorld.clone().invert();
+    const ray = world.clone().applyMatrix4(inv);
+    const toM = this.board.scale.x;
+    let unit: string | null = null;
+    let nearest = Infinity;
+    let point: Vector3 | null = null;
+    const onRay = new Vector3();
+    for (const [id, v] of this.units) {
+      if (!v.group.visible) continue;
+      const p = v.group.position;
+      const d = Math.sqrt(ray.distanceSqToSegment(p, new Vector3(p.x, p.y + v.height, p.z), onRay));
+      const along = onRay.distanceTo(ray.origin);
+      if (d > Math.max(0.36, slack / toM) || d + along * 0.02 > nearest) continue;
+      nearest = d + along * 0.02;
+      unit = id;
+      point = onRay.clone();
+    }
+    let tile: Vec2 | null = null;
+    for (let e = Math.max(...this.map.elevation); e >= 0 && !tile; e--) {
+      const t = (e * LEVEL - ray.origin.y) / ray.direction.y;
+      if (!(t > 0) || ray.direction.y >= 0) continue;
+      const p = ray.at(t, new Vector3());
+      const x = Math.floor(p.x);
+      const y = Math.floor(p.z);
+      if (!grid.inBounds(this.map, x, y) || this.map.elevation[grid.toIndex(this.map, x, y)] !== e) continue;
+      tile = { x, y };
+      point ??= p;
+    }
+    return point && { unit, tile, point: this.board.localToWorld(point) };
   }
 
   // ---------- Effects ----------
@@ -255,7 +361,7 @@ export class Stage {
     const mat = new SpriteMaterial({ map: tex, depthTest: false, transparent: true });
     const s = new Sprite(mat);
     s.renderOrder = 30;
-    const w = this.rig.unitsFor(165);
+    const w = this.unitsFor(165);
     s.scale.set(w, w / 4, 1);
     const p = v.group.position.clone();
     const lift = this.popups.get(id) ?? 0; // stack popups that appear together

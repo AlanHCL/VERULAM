@@ -236,6 +236,7 @@ export class UnitView {
   private tex: CanvasTexture;
   private labelKey = '';
   readonly height: number;
+  readonly faction: Faction;
   walking = false;
   /** 0 standing, 1 lying on the ground. */
   fallen = 0;
@@ -243,6 +244,7 @@ export class UnitView {
 
   constructor(readonly id: string, u: Unit) {
     const m = modelFor(u.archetype);
+    this.faction = u.faction;
     this.height = m.height * SCALE;
     this.rig.scale.setScalar(SCALE);
     const leg = (side: number) => {
@@ -253,7 +255,6 @@ export class UnitView {
     this.legs = [leg(-1), leg(1)];
     this.rig.add(new Mesh(m.body, this.material), ...this.legs);
     this.rig.rotation.order = 'YXZ';
-    this.rig.rotation.y = u.faction === 'player' ? Math.PI : 0;
     this.ring = new Mesh(ringGeo, ringMat[u.faction]);
     this.ring.position.y = 0.03;
     this.select = new Mesh(selectGeo, selectMat);
@@ -274,6 +275,12 @@ export class UnitView {
 
   face(dx: number, dz: number): void {
     if (dx || dz) this.rig.rotation.y = Math.atan2(dx, dz);
+  }
+
+  /** Direction the model faces, on the board. */
+  get facing(): { x: number; z: number } {
+    const a = this.rig.rotation.y;
+    return { x: Math.sin(a), z: Math.cos(a) };
   }
 
   set selected(v: boolean) {

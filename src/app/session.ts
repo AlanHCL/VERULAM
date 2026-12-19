@@ -25,6 +25,7 @@ import type { Stage } from '../render/stage';
 import { Hud } from '../ui/hud';
 import type { ActionButton, Dialog, HudModel, Panel } from '../ui/hud';
 import type { IconName } from '../ui/icons';
+import type { TableKind, TableMode } from '../xr/table';
 import { Director } from './director';
 import { loadGame, savedMapId, saveGame } from './save';
 
@@ -79,12 +80,16 @@ export class Session {
   private inDialog = true;
   private currentDialog: (() => Dialog) | null = null;
   private mixer = new Mixer();
+  /** How this device can show table mode, if at all. */
+  private tableKind: TableKind | null = null;
+  private table: TableMode | null = null;
   /** Has anything happened in this mission yet? */
   private started = false;
 
   constructor(private stage: Stage, hudRoot: HTMLElement) {
     this.hud = new Hud(hudRoot, (act, arg) => this.onAct(act, arg));
     void this.boot();
+    void this.findHeadset();
     attachGestures(stage.canvas, {
       tap: (x, y) => this.onTap(x, y),
       pan: (...a) => stage.rig.pan(...a),
@@ -115,6 +120,48 @@ export class Session {
 
   private get going(): boolean {
     return !!this.mission && this.started && this.state.phase !== 'ended';
+  }
+
+  // ---------- Headset ----------
+
+  private async findHeadset(): Promise<void> {
+    if (!navigator.xr) return;
+    // Loaded ahead of the tap: going in has to start the moment the button is pressed.
+    const { tableSupport } = await import('../xr/table');
+    this.tableKind = await tableSupport();
+    if (this.tableKind && this.currentDialog) this.hud.dialog(this.currentDialog());
+  }
+
+  private tableButton(): Dialog['buttons'] {
+    return this.tableKind ? [{ act: 'table', label: 'Enter Table Mode' }] : [];
+  }
+
+  private async enterTable(): Promise<void> {
+    if (!this.tableKind || this.table) return;
+    const { TableMode } = await import('../xr/table');
+    const table = new TableMode(
+      this.stage,
+      this.hud,
+      {
+        act: (act, arg) => this.onAct(act, arg),
+        tap: (unit, tile) => this.pick(unit, tile),
+        hover: (tile) => this.stage.overlay?.setHover(this.interactive ? tile : null),
+        viewpoint: () => {
+          const u = this.unit;
+          return this.mission && u && u.life === 'ok' ? { id: u.id, pos: u.pos, busy: this.busy } : null;
+        },
+        recut: () => this.director?.refreshCutaway(),
+      },
+      this.tableKind,
+    );
+    this.table = table;
+    try {
+      await table.enter(() => (this.table = null));
+    } catch (err) {
+      console.warn('Table mode could not start', err);
+      this.table = null;
+      this.hud.announce('Table mode could not start. Check the headset’s permissions.');
+    }
   }
 
   // ---------- Lifecycle ----------
@@ -179,6 +226,7 @@ export class Session {
       buttons: [
         ...(this.going ? [{ act: 'resume', label: 'Continue mission', primary: true }] : []),
         { act: 'missions', label: 'Missions', primary: !this.going },
+        ...this.tableButton(),
         { act: 'howTo', label: 'How to play' },
         this.soundButton(),
         { act: 'credits', label: 'Credits' },
@@ -530,11 +578,14 @@ export class Session {
   // ---------- Input ----------
 
   private onTap(x: number, y: number): void {
+    if (this.interactive) this.pick(this.stage.pickUnit(x, y), this.stage.pickTile(x, y));
+  }
+
+  /** The player has tapped this unit and/or tile, by touch, mouse or headset. */
+  private pick(id: string | null, tile: Vec2 | null): void {
     if (!this.interactive) return;
     const m = this.mode;
-    const id = this.stage.pickUnit(x, y);
     const hit = id ? this.state.units[id]! : null;
-    const tile = this.stage.pickTile(x, y);
 
     if (m.k === 'grenade') {
       const at = hit?.pos ?? tile;
@@ -598,6 +649,7 @@ export class Session {
           body: HOW_TO,
           buttons: [
             { act: 'resume', label: 'Back to the mission', primary: true },
+            ...this.tableButton(),
             { act: 'restart', label: 'Restart mission' },
             this.soundButton(),
             { act: 'mainMenu', label: 'Main menu' },
@@ -606,6 +658,9 @@ export class Session {
         return;
       case 'mainMenu':
         this.mainMenu();
+        return;
+      case 'table':
+        void this.enterTable();
         return;
       case 'missions':
         this.missionList();

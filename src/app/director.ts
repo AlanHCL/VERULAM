@@ -19,10 +19,6 @@ const GUN: Record<WeaponId, SoundName> = {
   gladius: 'gladius',
 };
 
-function buzz(pattern: number | number[]): void {
-  navigator.vibrate?.(pattern);
-}
-
 export class Director {
   shown: GameState;
   private visible = new Set<string>();
@@ -54,7 +50,8 @@ export class Director {
     const pts: Vec2[] = [];
     for (const u of Object.values(this.shown.units)) if (u.life !== 'dead' && this.visible.has(u.id)) pts.push(u.pos);
     if (this.cursor) pts.push(this.cursor);
-    this.stage.terrain.setFocus(pts, this.stage.rig.toCamera, this.stage.rig.slope);
+    const { toCamera, slope } = this.stage.viewer;
+    this.stage.terrain.setFocus(pts, toCamera, slope);
   }
 
   private refreshVision(): void {
@@ -76,6 +73,12 @@ export class Director {
     this.refreshCutaway();
   }
 
+  /** Phone vibration, or the controllers in a headset. */
+  private buzz(...pattern: number[]): void {
+    if (this.stage.xr) this.stage.xr.pulse(Math.max(...pattern));
+    else navigator.vibrate?.(pattern);
+  }
+
   private squadSees(p: Vec2): boolean {
     return Object.values(this.shown.units).some(
       (u) => u.faction === 'player' && u.life === 'ok' && canSeePos(this.map, this.shown.terrain, u.pos, p, u.sight),
@@ -88,7 +91,7 @@ export class Director {
     const v = id ? this.stage.units.get(id) : undefined;
     if (id && !v?.group.visible) return;
     const p = v?.group.position;
-    this.mixer.play(name, p ? (this.stage.rig.toScreen(p.x, p.y, p.z).x / window.innerWidth) * 2 - 1 : 0);
+    this.mixer.play(name, p ? this.stage.panOf(p) : 0);
   }
 
   /** Sound and projectile for one round. Resolves when it lands. */
@@ -161,7 +164,7 @@ export class Director {
           await clock.wait(380);
         } else {
           this.sound(e.result, target.id);
-          buzz(e.result === 'crit' ? [40, 40, 90] : 45);
+          this.buzz(...(e.result === 'crit' ? [40, 40, 90] : [45]));
           if (e.result === 'crit') void stage.popup(target.id, 'CRITICAL', '#ffd46b');
         }
         this.onShown();
@@ -175,7 +178,7 @@ export class Director {
         stage.rig.nudge(e.at.x + 0.5, e.at.y + 0.5);
         await stage.lob(unit.id, e.at);
         this.sound('explosion');
-        buzz([80, 30, 60]);
+        this.buzz(80, 30, 60);
         shown.terrain = structuredClone(after.terrain);
         stage.terrain.setTerrain(shown.terrain);
         await stage.explosion(e.at, e.radius);
@@ -194,7 +197,7 @@ export class Director {
         unit.life = 'downed';
         unit.bleedOut = 3;
         this.sound('downed', unit.id);
-        buzz([120, 60, 120]);
+        this.buzz(120, 60, 120);
         this.announce(`${unit.name} is down. 3 turns to stabilise.`);
         this.onShown();
         await clock.tween(420, (k) => (view.fallen = k * k));
