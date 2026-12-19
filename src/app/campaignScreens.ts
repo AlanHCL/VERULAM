@@ -113,8 +113,7 @@ export function endingScreen(c: Campaign): Dialog {
     front: true,
     title: 'The line held',
     lead: 'The relief train took four hundred people out of the city, and brought the first help in.',
-    body: `<p>On the lawns by the Cathedral the old helmets lie empty in the grass. Nobody has touched them. The bell in the Clock Tower rings at noon now, so that people know the city is still theirs.</p>
-      <p>${c.squad.map((s) => s.name).join(', ')} held St Albans in ${plural(turns, 'turn')}.${fallen ? ` They remember ${fallen}.` : ' Everyone who set out came home.'}</p>`,
+    body: `<p class="brief">On the lawns by the Cathedral the old helmets lie empty in the grass. Nobody has touched them. The bell in the Clock Tower rings at noon now, so that people know the city is still theirs.<br><br>${c.squad.map((s) => s.name).join(', ')} held St Albans in ${plural(turns, 'turn')}.${fallen ? ` They remember ${fallen}.` : ' Everyone who set out came home.'}</p>`,
     buttons: [
       { act: 'campaign', label: 'City map', primary: true },
       { act: 'newCampaign', label: 'New campaign' },
