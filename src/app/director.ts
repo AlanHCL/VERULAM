@@ -290,7 +290,11 @@ export class Director {
           const p = shown.units[seen[0]!]!.pos;
           stage.rig.focus(p.x + 0.5, p.y + 0.5);
           this.sound('alert');
-          this.announce('The Hollow have seen you');
+          this.announce(e.marching ? 'More of the Hollow are coming' : 'The Hollow have seen you');
+          await clock.wait(650);
+        } else if (e.marching) {
+          this.sound('alert');
+          this.announce('More of the Hollow are coming');
           await clock.wait(650);
         }
         return;

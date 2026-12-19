@@ -1,0 +1,28 @@
+{
+  "id": "city-station",
+  "name": "St Albans City Station",
+  "brief": "The vault is shut, but what is left of the legion is marching on the railway, the one way out through the cordon. A relief train is coming up the line. It will only stop if somebody is still holding the platforms when it gets here.",
+  "goal": "Hold the platforms",
+  "win": "Headlights on the line. The relief train is pulling in, and the Hollow are falling back.",
+  "lose": "The relief train went straight through without stopping.",
+  "centre": { "lat": 51.7502, "lon": -0.3278 },
+  "bearing": 0,
+  "width": 44,
+  "height": 42,
+  "seed": 1868,
+  "objective": { "kind": "defend", "zone": "platforms", "turns": 8 },
+  "player": [[24, 22], [26, 20], [25, 25], [27, 23]],
+  "pods": [
+    { "id": "w1", "at": [8, 14], "units": ["drudge", "lanceman"], "wakes": 1 },
+    { "id": "w2", "at": [26, 2], "units": ["lanceman", "drudge"], "wakes": 3 },
+    { "id": "w3", "at": [36, 38], "units": ["drudge", "drudge"], "wakes": 4 },
+    { "id": "w4", "at": [3, 33], "units": ["warden", "lanceman"], "wakes": 5 },
+    { "id": "w5", "at": [25, 40], "units": ["lanceman", "drudge"], "wakes": 6 }
+  ],
+  "zones": { "platforms": [23, 16, 29, 27] },
+  "props": { "stalls": 0, "cars": 7, "street": 30, "walls": 6 },
+  "blocks": [
+    { "kind": "train", "at": [31, 2], "size": [2, 14], "levels": 1 },
+    { "kind": "train", "at": [20, 26], "size": [2, 14], "levels": 1 }
+  ]
+}

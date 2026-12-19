@@ -1,0 +1,26 @@
+{
+  "id": "verulamium-park",
+  "name": "Verulamium Park",
+  "brief": "This is where it began. The dig by the lake broke into a sealed vault, and the Hollow have been climbing out ever since. You have one charge. Get the whole squad to the breach and bring the roof down, before the next cohort forms up.",
+  "goal": "Reach the breach",
+  "win": "The charge went off under the lake shore, and the vault is sealed.",
+  "lose": "The breach is still open, and more of them are climbing out.",
+  "centre": { "lat": 51.750679, "lon": -0.350384 },
+  "bearing": -22,
+  "width": 44,
+  "height": 44,
+  "paths": true,
+  "ground": "grass",
+  "seed": 43,
+  "objective": { "kind": "reachEvac", "zone": "breach", "turnLimit": 18 },
+  "player": [[28, 2], [26, 2], [24, 3], [27, 4]],
+  "pods": [
+    { "id": "p1", "at": [21, 18], "units": ["drudge", "lanceman"] },
+    { "id": "p2", "at": [7, 14], "units": ["lanceman"] },
+    { "id": "p3", "at": [18, 29], "units": ["lanceman", "drudge"] },
+    { "id": "p4", "at": [8, 32], "units": ["warden", "drudge"] }
+  ],
+  "zones": { "breach": [7, 33, 14, 40] },
+  "props": { "stalls": 0, "cars": 0, "street": 10, "walls": 0, "trees": 18, "hedges": 14, "ruins": 14 },
+  "blocks": [{ "kind": "breach", "at": [9, 35], "size": [4, 4], "levels": 1 }]
+}

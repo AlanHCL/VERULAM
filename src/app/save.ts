@@ -1,7 +1,10 @@
 // Autosave. The core state is plain JSON (including the RNG), so it is stored verbatim.
+import { newCampaign, parseCampaign } from '../campaign/campaign';
+import type { Campaign } from '../campaign/campaign';
 import type { GameState, WeaponId } from '../core';
 
 const KEY = 'verulam.mission';
+const CAMPAIGN = 'verulam.campaign';
 
 /** Weapon ids used by saves from before the Hollow were re-armed. */
 const RENAMED: Record<string, WeaponId> = { claws: 'gladius', lance: 'pilum', tombCannon: 'crossbow' };
@@ -12,6 +15,30 @@ export function saveGame(s: GameState): void {
     else localStorage.setItem(KEY, JSON.stringify(s));
   } catch {
     // Private browsing or full storage: play on without saving.
+  }
+}
+
+export function saveCampaign(c: Campaign): void {
+  try {
+    localStorage.setItem(CAMPAIGN, JSON.stringify(c));
+  } catch {
+    // As above.
+  }
+}
+
+export function loadCampaign(): Campaign {
+  try {
+    return parseCampaign(localStorage.getItem(CAMPAIGN)) ?? newCampaign();
+  } catch {
+    return newCampaign();
+  }
+}
+
+export function dropGame(): void {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // As above.
   }
 }
 

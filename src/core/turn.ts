@@ -1,5 +1,6 @@
 // Phase changes: AP reset, status expiry, cooldowns, bleed-out.
 import { checkObjectives } from './objectives';
+import { wakePods } from './pods';
 import { unitList } from './units';
 import type { AbilityId, Faction, GameEvent, GameState, MapGrid } from './types';
 
@@ -10,6 +11,7 @@ export function endPhase(map: MapGrid, s: GameState, events: GameEvent[]): void 
     s.phase = 'enemy';
     events.push({ type: 'phaseChanged', phase: s.phase, turn: s.turn });
     startFactionTurn(s, 'hollow', events);
+    wakePods(s, events);
   } else if (s.phase === 'enemy') {
     if (checkObjectives(map, s, events, 'enemyEnd')) return;
     s.turn += 1;

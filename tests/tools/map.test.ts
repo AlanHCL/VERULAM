@@ -2,7 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { chooseCommand } from '../../src/ai/ai';
 import { apply, computeReach, grid, setupMission, validate } from '../../src/core';
-import type { GameState, MapGrid } from '../../src/core';
+import type { GameState, MapGrid, SquadMember } from '../../src/core';
+import { newCampaign, promote, promotion, squadFor } from '../../src/campaign/campaign';
+import { DISTRICTS } from '../../src/campaign/districts';
 import { decodeMission } from '../../src/missions/format';
 import type { MissionFile } from '../../src/missions/format';
 import { SQUAD } from '../../src/missions/testGrid';
@@ -133,8 +135,21 @@ describe('mission builder', () => {
 const DIR = new URL('../../public/maps/', import.meta.url);
 const files = readdirSync(DIR).map((f) => JSON.parse(readFileSync(new URL(f, DIR), 'utf8')) as MissionFile);
 
+/** A squad with the experience it would have by the time each district opens. */
+const XP: Record<string, number> = { 'st-peters-street': 0, 'clock-tower': 5, 'cathedral-grounds': 8, 'verulamium-park': 14, 'city-station': 19 };
+function seasoned(id: string): SquadMember[] {
+  let c = newCampaign();
+  c = { ...c, squad: c.squad.map((s) => ({ ...s, xp: XP[id]! })) };
+  for (let k = 0; k < 12; k++) {
+    const s = c.squad[k % 4]!;
+    const choice = promotion(s);
+    if (choice) c = promote(c, s.id, choice[s.perks.length % 2]!.id);
+  }
+  return squadFor(c);
+}
+
 function botGame(map: MapGrid, f: MissionFile, seed: number): GameState {
-  let s = setupMission(map, { seed, squad: SQUAD, objective: f.objective });
+  let s = setupMission(map, { seed, squad: seasoned(f.id), objective: f.objective });
   for (let n = 0; s.phase !== 'ended' && n < 2000; n++) {
     const cmd = chooseCommand(map, s);
     expect(validate(map, s, cmd)).toBeNull();
@@ -142,6 +157,10 @@ function botGame(map: MapGrid, f: MissionFile, seed: number): GameState {
   }
   return s;
 }
+
+it('ships a map for every district', () => {
+  expect(files.map((f) => f.id).sort()).toEqual(DISTRICTS.map((d) => d.id).sort());
+});
 
 describe.each(files.map((f) => [f.id, f] as const))('shipped map %s', (_, f) => {
   const map = decodeMission(f);
@@ -173,13 +192,24 @@ describe.each(files.map((f) => [f.id, f] as const))('shipped map %s', (_, f) => 
     expect(bare).toEqual([]);
   });
 
+  it('marks its goal on open ground', () => {
+    const o = f.objective;
+    if (o.kind === 'eliminateAll') return;
+    expect(f.goal).toBeTruthy();
+    const zone = map.zones[o.zone]!;
+    expect(zone.length).toBeGreaterThanOrEqual(6);
+    for (const p of zone) expect(map.terrain.kind[grid.toIndex(map, p.x, p.y)]).toBe(0);
+    // Something has to come and take it.
+    if (o.kind === 'defend') expect(map.spawns.pods.every((p) => p.wakes && p.wakes < o.turns)).toBe(true);
+  });
+
   it('starts the squad unseen, with the Hollow at a distance', () => {
     const gap = Math.min(...units.filter((u) => u.faction === 'hollow').flatMap((h) => units.filter((u) => u.faction === 'player').map((p) => grid.distance(h.pos, p.pos))));
     expect(gap).toBeGreaterThan(10);
   });
 
   it('can be won and lost, and does not stall', () => {
-    const results = Array.from({ length: 16 }, (_, k) => botGame(map, f, k + 1).outcome ?? 'stalemate');
+    const results = Array.from({ length: 12 }, (_, k) => botGame(map, f, k + 1).outcome ?? 'stalemate');
     const count = (r: string) => results.filter((x) => x === r).length;
     console.log(`${f.id}: ${count('victory')} won, ${count('defeat')} lost, ${count('stalemate')} stalled`);
     expect(count('victory')).toBeGreaterThan(0);

@@ -6,7 +6,11 @@ export interface CreateUnitOptions {
   name?: string;
   podId?: string;
   rank?: number;
+  mods?: UnitMods;
 }
+
+/** What promotions add to a soldier. */
+export type UnitMods = Partial<Record<'maxHp' | 'aim' | 'defence' | 'armour' | 'mobility' | 'grenades' | 'medkits', number>>;
 
 export function createUnit(
   archetype: UnitArchetype,
@@ -15,6 +19,7 @@ export function createUnit(
   opts: CreateUnitOptions = {},
 ): Unit {
   const a = ARCHETYPES[archetype];
+  const plus = (k: keyof UnitMods) => opts.mods?.[k] ?? 0;
   return {
     id,
     name: opts.name ?? `${a.label} ${id}`,
@@ -22,17 +27,17 @@ export function createUnit(
     archetype,
     rank: opts.rank ?? 0,
     pos: { x: pos.x, y: pos.y },
-    hp: a.hp,
-    maxHp: a.hp,
-    armour: a.armour,
-    aim: a.aim,
-    defence: a.defence,
-    mobility: a.mobility,
+    hp: a.hp + plus('maxHp'),
+    maxHp: a.hp + plus('maxHp'),
+    armour: a.armour + plus('armour'),
+    aim: a.aim + plus('aim'),
+    defence: a.defence + plus('defence'),
+    mobility: a.mobility + plus('mobility'),
     sight: a.sight,
     weapon: a.weapon,
     ammo: getWeapon(a.weapon).clipSize,
-    grenades: a.grenades,
-    medkits: a.medkits,
+    grenades: a.grenades + plus('grenades'),
+    medkits: a.medkits + plus('medkits'),
     abilities: a.abilities.slice(),
     cooldowns: {},
     ap: 2,

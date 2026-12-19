@@ -12,6 +12,8 @@ export interface MissionFile {
   id: string;
   name: string;
   brief: string;
+  /** What to do, in a few words. Left out when it is simply clearing the map. */
+  goal?: string;
   win: string;
   lose: string;
   attribution: string;
@@ -22,7 +24,7 @@ export interface MissionFile {
   tileSize: number;
   objective: Objective;
   player: XY[];
-  pods: { id: string; at: XY; units: EnemyType[] }[];
+  pods: { id: string; at: XY; units: EnemyType[]; wakes?: number }[];
   zones: Record<string, XY[]>;
   /** One character per tile, see SURFACE_CHARS. */
   surface: string[];
@@ -33,7 +35,7 @@ export interface MissionFile {
   edges: [x: number, y: number, dir: 'N' | 'W', cover: CoverLevel][];
 }
 
-export const SURFACE_CHARS: Record<SurfaceKind, string> = { road: 'r', paving: 'p', grass: 'g', water: 'w' };
+export const SURFACE_CHARS: Record<SurfaceKind, string> = { road: 'r', paving: 'p', grass: 'g', water: 'w', rail: 't' };
 export const BUILDING_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
 const SURFACE_OF = new Map(Object.entries(SURFACE_CHARS).map(([k, c]) => [c, k as SurfaceKind]));
@@ -64,7 +66,7 @@ export function decodeMission(f: MissionFile): MapGrid {
       edgeN: new Array<CoverLevel>(n).fill(Cover.None),
       edgeW: new Array<CoverLevel>(n).fill(Cover.None),
     },
-    spawns: { player: f.player.map(vec), pods: f.pods.map((p) => ({ id: p.id, at: vec(p.at), units: p.units })) },
+    spawns: { player: f.player.map(vec), pods: f.pods.map((p) => ({ id: p.id, at: vec(p.at), units: p.units, ...(p.wakes ? { wakes: p.wakes } : {}) })) },
     zones: Object.fromEntries(Object.entries(f.zones).map(([k, v]) => [k, v.map(vec)])),
     surface,
     buildings: { id: buildingId, info: f.buildings },

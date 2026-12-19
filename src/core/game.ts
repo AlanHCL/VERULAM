@@ -1,6 +1,7 @@
 import { cloneTerrain, fromIndex, isWalkable, toIndex } from './grid';
 import { seedRng } from './rng';
 import { createUnit } from './units';
+import type { UnitMods } from './units';
 import { updateExplored } from './visibility';
 import type { GameState, MapGrid, Objective, PlayerClass, Pod, Unit, Vec2 } from './types';
 
@@ -52,6 +53,7 @@ export interface SquadMember {
   archetype: PlayerClass;
   name?: string;
   rank?: number;
+  mods?: UnitMods;
 }
 
 /** Sets up a mission from the map's spawn points: squad on player spawns, pods around pod spawns. */
@@ -69,6 +71,7 @@ export function setupMission(
       createUnit(m.archetype, m.id, pos, {
         ...(m.name !== undefined ? { name: m.name } : {}),
         ...(m.rank !== undefined ? { rank: m.rank } : {}),
+        ...(m.mods ? { mods: m.mods } : {}),
       }),
     );
   });
@@ -78,13 +81,15 @@ export function setupMission(
       units.push(createUnit(type, `${pod.id}-${k}`, pos, { podId: pod.id }));
     });
   }
-  return createGame(map, {
+  const s = createGame(map, {
     seed: opts.seed,
     units,
     objective: opts.objective,
     concealed: true,
     ...(opts.missionId !== undefined ? { missionId: opts.missionId } : {}),
   });
+  for (const p of map.spawns.pods) if (p.wakes !== undefined) s.pods[p.id]!.wakes = p.wakes;
+  return s;
 }
 
 /** Breadth-first search for the nearest walkable tile not already taken. */

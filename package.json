@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tools",
     "test": "vitest run",
     "test:watch": "vitest",
-    "map": "node tools/build-map.ts"
+    "map": "node tools/build-map.ts",
+    "city": "node tools/build-city.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

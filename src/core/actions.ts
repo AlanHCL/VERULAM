@@ -1,6 +1,6 @@
 // The reducer: validate(command) and apply(state, command) → { state, events }.
 // apply() never mutates its input; it works on a structured clone.
-import { applyDamage, resolveShot, targetError } from './combat';
+import { applyDamage, creditKill, resolveShot, targetError } from './combat';
 import { ABILITY_COOLDOWN } from './data/units';
 import { getWeapon, GRENADE } from './data/weapons';
 import { ALL_DIRS, chebyshev, distance, inBounds, setEdge, toIndex } from './grid';
@@ -256,6 +256,7 @@ function explode(map: MapGrid, s: GameState, thrower: Unit, at: Vec2, events: Ga
     if (u.life === 'dead' || distance(at, u.pos) > r) continue;
     const dmg = randInt(s.rng, GRENADE.damage[0], GRENADE.damage[1]);
     applyDamage(s, u, dmg, events);
+    creditKill(thrower, u);
     hit.push(u);
   }
   for (const u of hit) alertPod(map, s, u, events);

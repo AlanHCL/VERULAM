@@ -41,6 +41,19 @@ export function alertPod(map: MapGrid, s: GameState, u: Unit, events: GameEvent[
   if (u.podId !== undefined && isDormant(s, u)) activatePod(map, s, u.podId, events);
 }
 
+/** Groups whose turn has come set off for the squad: no scramble, they simply march. */
+export function wakePods(s: GameState, events: GameEvent[]): void {
+  for (const id of Object.keys(s.pods).sort()) {
+    const pod = s.pods[id]!;
+    if (pod.activated || pod.wakes === undefined || s.turn < pod.wakes) continue;
+    const unitIds = pod.unitIds.filter((u) => s.units[u]?.life === 'ok');
+    pod.activated = true;
+    if (!unitIds.length) continue;
+    events.push({ type: 'podActivated', podId: id, unitIds, marching: true });
+    breakConcealment(s, events);
+  }
+}
+
 export function activatePod(map: MapGrid, s: GameState, podId: string, events: GameEvent[]): void {
   const pod = s.pods[podId];
   if (!pod || pod.activated) return;

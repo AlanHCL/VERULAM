@@ -32,19 +32,21 @@ const ENDPOINT = 'https://overpass-api.de/api/interpreter';
 
 export function overpassQuery(b: Bounds): string {
   const box = [b.south, b.west, b.north, b.east].map((n) => n.toFixed(5)).join(',');
-  const parts = ['building', 'highway', 'barrier', 'leisure', 'landuse', 'natural'].flatMap((key) => [
+  const parts = ['building', 'highway', 'barrier', 'leisure', 'landuse', 'natural', 'railway'].flatMap((key) => [
     `way[${key}](${box});`,
     `relation[${key}](${box});`,
   ]);
   return `[out:json][timeout:60];(${parts.join('')}node[natural=tree](${box}););out body geom;`;
 }
 
-export async function download(b: Bounds): Promise<OsmExtract> {
+export const download = (b: Bounds): Promise<OsmExtract> => fetchOverpass(overpassQuery(b));
+
+export async function fetchOverpass(query: string): Promise<OsmExtract> {
   const ask = () =>
     fetch(ENDPOINT, {
       method: 'POST',
       headers: { 'User-Agent': 'map-tile-tool/1.0' },
-      body: new URLSearchParams({ data: overpassQuery(b) }),
+      body: new URLSearchParams({ data: query }),
     });
   let res = await ask();
   // The public server is often briefly overloaded; wait properly between tries.

@@ -81,6 +81,8 @@ export class Overlay {
   private blueFill = flatMesh(0x4aa3ff, 0.18);
   private yellowLine = flatMesh(0xffc94a, 0.85);
   private blueLine = flatMesh(0x7cc0ff, 0.95);
+  private zoneFill = flatMesh(0x58c9a0, 0.12);
+  private zoneLine = flatMesh(0x7be0b4, 0.9);
   private blast = flatMesh(0xff6a45, 0.4);
   private path = flatMesh(0xffffff, 0.95);
   private cursor = flatMesh(0xffffff, 1, diamond(0.42, 0.58));
@@ -90,7 +92,7 @@ export class Overlay {
   private full = shieldTexture(2);
 
   constructor(private map: MapGrid) {
-    const order = [this.yellowFill, this.blueFill, this.yellowLine, this.blueLine, this.blast, this.path, this.cursor, this.hover];
+    const order = [this.yellowFill, this.blueFill, this.yellowLine, this.blueLine, this.zoneFill, this.zoneLine, this.blast, this.path, this.cursor, this.hover];
     order.forEach((m, k) => {
       m.renderOrder = 2 + k;
       m.visible = false;
@@ -162,6 +164,26 @@ export class Overlay {
       s.material.map = level === 2 ? this.full : this.half;
       s.position.set(end.x + 0.5 + DIRS[d]![0] * 0.5, this.y(end, 0.55), end.y + 0.5 + DIRS[d]![1] * 0.5);
     });
+  }
+
+  /** Marks the mission's goal on the ground, for as long as the mission lasts. */
+  setZone(tiles: Vec2[]): void {
+    const set = new Set(tiles.map((p) => p.y * this.map.width + p.x));
+    const has = (x: number, y: number) => x >= 0 && x < this.map.width && set.has(y * this.map.width + x);
+    const fill = new Quads();
+    const line = new Quads();
+    const t = 0.11;
+    for (const p of tiles) {
+      const y = this.y(p, 0.012);
+      fill.rect(p.x, p.y, p.x + 1, p.y + 1, y);
+      const e = y + 0.02;
+      if (!has(p.x, p.y - 1)) line.rect(p.x, p.y, p.x + 1, p.y + t, e);
+      if (!has(p.x, p.y + 1)) line.rect(p.x, p.y + 1 - t, p.x + 1, p.y + 1, e);
+      if (!has(p.x - 1, p.y)) line.rect(p.x, p.y, p.x + t, p.y + 1, e);
+      if (!has(p.x + 1, p.y)) line.rect(p.x + 1 - t, p.y, p.x + 1, p.y + 1, e);
+    }
+    fill.into(this.zoneFill);
+    line.into(this.zoneLine);
   }
 
   setBlast(at: Vec2 | null, radius: number): void {

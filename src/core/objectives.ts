@@ -4,7 +4,7 @@ import type { GameEvent, GameState, MapGrid, Vec2 } from './types';
 /** When the check runs: after any command, at the start of a phase, or as the enemy phase ends. */
 export type CheckMoment = 'action' | 'phaseStart' | 'enemyEnd';
 
-function inZone(zone: Vec2[] | undefined, p: Vec2): boolean {
+export function inZone(zone: Vec2[] | undefined, p: Vec2): boolean {
   return !!zone && zone.some((z) => z.x === p.x && z.y === p.y);
 }
 

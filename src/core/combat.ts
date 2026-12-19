@@ -128,6 +128,11 @@ export function targetsFor(map: MapGrid, s: GameState, shooter: Unit): { target:
     .map((t) => ({ target: t, hit: hitChance(map, s, shooter, t) }));
 }
 
+/** Counts a kill once an enemy has just died by `by`'s hand. */
+export function creditKill(by: Unit, target: Unit): void {
+  if (target.life === 'dead' && target.faction !== by.faction) by.kills = (by.kills ?? 0) + 1;
+}
+
 /**
  * Applies damage, handling downed/killed. Player units go down at 0 HP and bleed out;
  * enemies (and units already down) die.
@@ -206,5 +211,6 @@ export function resolveShot(
     ...(opts.reaction ? { reaction: true } : {}),
   });
   if (damage > 0) applyDamage(s, target, damage, events);
+  creditKill(shooter, target);
   return result;
 }

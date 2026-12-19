@@ -1,5 +1,5 @@
 // Turns OpenStreetMap shapes into tiles. Pure functions: no files, no network.
-import type { SurfaceKind } from '../../src/core/types.ts';
+import type { LandmarkKind, SurfaceKind } from '../../src/core/types.ts';
 import type { Bounds, LatLon, OsmElement, OsmExtract } from './osm.ts';
 
 export const TILE_M = 1.5;
@@ -11,6 +11,10 @@ export interface Frame {
   bearing: number;
   width: number;
   height: number;
+  /** Draw footpaths across the grass. */
+  paths?: boolean;
+  /** What unmapped ground is made of. Paving unless told otherwise. */
+  ground?: SurfaceKind;
 }
 
 type Pt = [x: number, y: number];
@@ -98,6 +102,8 @@ export function roadWidth(tags: Record<string, string>): number {
 
 export interface RasterBuilding {
   name?: string;
+  /** Something placed by the recipe rather than found on the map. */
+  block?: LandmarkKind;
   levels: number;
   shop: boolean;
 }
@@ -121,6 +127,7 @@ const GRASS = new Set([
   'park', 'garden', 'pitch', 'grass', 'meadow', 'recreation_ground', 'village_green', 'cemetery', 'wood', 'scrub', 'grassland',
 ]);
 const SHOPLIKE = new Set(['restaurant', 'cafe', 'fast_food', 'bank', 'pub', 'bar', 'post_office', 'pharmacy']);
+const PATHS = new Set(['footway', 'path', 'cycleway', 'pedestrian', 'track']);
 const BARRIERS = new Set(['wall', 'fence', 'hedge', 'retaining_wall', 'guard_rail']);
 
 export function rasterise(osm: OsmExtract, f: Frame): Raster {
@@ -129,7 +136,7 @@ export function rasterise(osm: OsmExtract, f: Frame): Raster {
   const r: Raster = {
     width,
     height,
-    surface: new Array<SurfaceKind>(n).fill('paving'),
+    surface: new Array<SurfaceKind>(n).fill(f.ground ?? 'paving'),
     building: new Array<number>(n).fill(-1),
     buildings: [],
     market: new Array<boolean>(n).fill(false),
@@ -167,6 +174,27 @@ export function rasterise(osm: OsmExtract, f: Frame): Raster {
       if (distanceTo(segs, x + 0.5, y + 0.5) > w / 2 / TILE_M) return;
       r.surface[i] = 'road';
       r.market[i] = false;
+    });
+  }
+
+  for (const e of els) {
+    const t = e.tags!;
+    if (e.type !== 'way' || !e.geometry || t.tunnel) continue;
+    const rail = t.railway === 'rail';
+    if (!rail && !(f.paths && PATHS.has(t.highway ?? ''))) continue;
+    const segs = line(f, e.geometry);
+    each((x, y, i) => {
+      if (r.surface[i] === 'water' || distanceTo(segs, x + 0.5, y + 0.5) > (rail ? 0.85 : 0.6)) return;
+      if (rail) r.surface[i] = 'rail';
+      else if (r.surface[i] === 'grass') r.surface[i] = 'paving';
+    });
+  }
+  for (const e of els) {
+    if (e.tags!.railway !== 'platform') continue;
+    const segs = outline(f, e);
+    const area = e.type === 'relation' || closed(e);
+    each((x, y, i) => {
+      if (area ? inside(segs, x + 0.5, y + 0.5) : distanceTo(segs, x + 0.5, y + 0.5) < 1) r.surface[i] = 'paving';
     });
   }
 

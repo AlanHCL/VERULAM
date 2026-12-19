@@ -5,6 +5,8 @@ import type { Ray } from 'three';
 import { Matrix4, Vector3 } from 'three';
 import type { Dialog, HudMirror, HudModel } from '../ui/hud';
 import { ICONS } from '../ui/icons';
+import { CITY_H, CITY_LAYERS, CITY_W } from '../ui/cityMap';
+import type { MapNode } from '../ui/cityMap';
 import type { IconName } from '../ui/icons';
 
 const W = 1024;
@@ -184,7 +186,7 @@ export class Panel implements HudMirror {
   }
 
   /** Wrapped text. Returns the y below the last line. */
-  private para(s: string, x: number, y: number, w: number, size: number, color: string, font = SANS): number {
+  private para(s: string, x: number, y: number, w: number, size: number, color: string, font = SANS, draw = true): number {
     const { g } = this;
     g.font = `500 ${size}px ${font}`;
     let line = '';
@@ -192,12 +194,12 @@ export class Panel implements HudMirror {
     for (const word of s.split(/\s+/)) {
       const next = line ? `${line} ${word}` : word;
       if (line && g.measureText(next).width > w) {
-        this.text(line, x, y + step / 2, size, color, { font, weight: 500 });
+        if (draw) this.text(line, x, y + step / 2, size, color, { font, weight: 500 });
         y += step;
         line = word;
       } else line = next;
     }
-    this.text(line, x, y + step / 2, size, color, { font, weight: 500 });
+    if (draw) this.text(line, x, y + step / 2, size, color, { font, weight: 500 });
     return y + step;
   }
 
@@ -239,36 +241,98 @@ export class Panel implements HudMirror {
   }
 
   private drawDialog(d: Dialog): void {
-    const w = W - 2 * M - 16;
-    this.text(d.title, M + 8, 70, d.hero ? 72 : 56, C.chalk, { font: SERIF, weight: 700, max: w });
-    let y = this.para(d.lead, M + 8, 116, w, 32, C.chalk, SERIF);
-    if (d.body) {
-      const doc = new DOMParser().parseFromString(d.body, 'text/html');
-      y += 10;
-      for (const el of doc.querySelectorAll('li, p')) {
-        const bullet = el.tagName === 'LI';
-        if (bullet) this.text('•', M + 12, y + 18, 28, C.muted);
-        y = this.para(el.textContent!.trim(), M + (bullet ? 36 : 8), y, w - (bullet ? 28 : 0), 27, C.muted) + 4;
-      }
+    if (d.map) {
+      this.drawMap(d, d.map);
+      return;
     }
-    const list = d.buttons.filter((b) => b.act !== 'table');
+    const w = W - 2 * M - 16;
+    const list = d.buttons.filter((b) => b.act !== 'table' && b.act !== 'install');
     const foot = d.foot ? 34 : 0;
-    const primary = list.filter((b) => b.primary);
-    const rest = list.filter((b) => !b.primary);
-    const bh = 80;
+    // One or two main buttons get a row each; any more share rows.
+    const main = list.filter((b) => b.primary);
+    const wide = main.length > 2 ? [] : main;
+    const rest = list.filter((b) => !wide.includes(b));
+    const rows = wide.length + Math.ceil(rest.length / 2);
+    const bh = rows > 2 ? 64 : 80;
     const gap = 12;
-    const rows = primary.length + Math.ceil(rest.length / 2);
     let by = H - 108 - foot - rows * (bh + gap);
-    for (const b of primary) {
+
+    this.text(d.title, M + 8, 70, d.hero ? 72 : 56, C.chalk, { font: SERIF, weight: 700, max: w });
+    const y = this.para(d.lead, M + 8, 116, w, 32, C.chalk, SERIF) + 10;
+    if (d.body) {
+      const doc = new DOMParser().parseFromString(d.body.replaceAll('<br>', ' '), 'text/html');
+      const parts = [...doc.querySelectorAll('li, p')].map((el) => ({ text: el.textContent!.trim(), bullet: el.tagName === 'LI' }));
+      const lay = (size: number, draw: boolean) =>
+        parts.reduce((at, { text, bullet }) => {
+          if (bullet && draw) this.text('•', M + 12, at + size * 0.66, size, C.muted);
+          return this.para(text, M + (bullet ? 36 : 8), at, w - (bullet ? 28 : 0), size, C.muted, SANS, draw) + 5;
+        }, y);
+      let size = 27;
+      while (size > 19 && lay(size, false) > by) size--;
+      lay(size, true);
+    }
+    for (const b of wide) {
       this.button({ x: M, y: by, w: W - 2 * M, h: bh, act: b.act, arg: b.arg ?? '' }, b.label, { fill: C.lamp, color: C.ink, size: 34 });
       by += bh + gap;
     }
     const bw = (W - 2 * M - gap) / 2;
     rest.forEach((b, k) => {
       const alone = k === rest.length - 1 && k % 2 === 0;
-      this.button({ x: M + (k % 2) * (bw + gap), y: by + Math.floor(k / 2) * (bh + gap), w: alone ? W - 2 * M : bw, h: bh, act: b.act, arg: b.arg ?? '' }, b.label, { size: 30 });
+      this.button(
+        { x: M + (k % 2) * (bw + gap), y: by + Math.floor(k / 2) * (bh + gap), w: alone ? W - 2 * M : bw, h: bh, act: b.act, arg: b.arg ?? '' },
+        b.label,
+        { size: 30, ...(b.primary ? { fill: C.lamp, color: C.ink } : {}) },
+      );
     });
     if (d.foot) this.text(d.foot, M + 8, H - 122, 24, C.muted, { max: w });
+  }
+
+  /** The city map on the left, with its buttons beside it. */
+  private drawMap(d: Dialog, nodes: MapNode[]): void {
+    const { g } = this;
+    this.text(d.title, M + 8, 48, 46, C.chalk, { font: SERIF, weight: 700 });
+    const [mx, my, mw] = [M, 84, 700];
+    const k = mw / CITY_W;
+    const mh = CITY_H * k;
+    g.save();
+    g.beginPath();
+    g.rect(mx, my, mw, mh);
+    g.clip();
+    g.fillStyle = '#1a2226';
+    g.fillRect(mx, my, mw, mh);
+    g.translate(mx, my);
+    g.scale(k, k);
+    g.lineJoin = g.lineCap = 'round';
+    for (const l of CITY_LAYERS) {
+      const p = new Path2D(l.d);
+      if (l.fill) {
+        g.fillStyle = l.fill;
+        g.fill(p);
+      } else {
+        g.strokeStyle = l.stroke!;
+        g.lineWidth = l.width!;
+        g.stroke(p);
+      }
+    }
+    g.restore();
+    const size = 74;
+    for (const n of nodes) {
+      const cx = mx + n.x * mw + n.nudge[0] * size;
+      const cy = my + n.y * mh + n.nudge[1] * size;
+      if (n.state === 'open') this.button({ x: cx - 82, y: cy - 36, w: 164, h: 72, act: 'brief', arg: n.id }, n.name, { fill: '#8e3f2c', size: 25 });
+      else {
+        this.box(cx - 78, cy - 24, 156, 48, n.state === 'held' ? C.lamp : '#39444a');
+        this.text(n.name, cx, cy + 2, 21, n.state === 'held' ? C.ink : C.muted, { align: 'center', max: 144, weight: 700 });
+      }
+    }
+    const x = mx + mw + 20;
+    const w = W - M - x;
+    let y = this.para(d.lead, x, my, w, 28, C.chalk, SERIF) + 16;
+    for (const b of d.buttons) {
+      this.button({ x, y, w, h: 78, act: b.act, arg: b.arg ?? '' }, b.label, { size: 26, ...(b.primary ? { fill: C.lamp, color: C.ink } : {}) });
+      y += 90;
+    }
+    if (d.foot) this.text(d.foot, M + 8, my + mh + 22, 22, C.muted);
   }
 
   private drawHud(m: HudModel): void {
@@ -327,7 +391,7 @@ export class Panel implements HudMirror {
       g.globalAlpha = c.state === 'spent' || b.off ? 0.6 : 1;
       this.box(b.x, b.y, b.w, b.h, sameHot(b, this.hover) ? C.hover : C.box, c.selected ? C.lamp : C.line);
       this.text(c.name, x + 16, cy + 26, 29, C.chalk, { weight: 700, max: cw - 100 });
-      this.text(c.role, x + cw - 14, cy + 27, 22, C.muted, { align: 'right' });
+      this.text(c.role + (c.rank ? ` ${'★'.repeat(c.rank)}` : ''), x + cw - 14, cy + 27, 22, C.muted, { align: 'right' });
       const pip = (cw - 32) / c.maxHp;
       for (let i = 0; i < c.maxHp; i++) {
         g.fillStyle = i < c.hp ? C.sky : '#3f4a51';

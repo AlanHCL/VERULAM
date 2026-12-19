@@ -6,7 +6,7 @@ import { Cover, Tile } from '../core';
 import type { MapGrid, SurfaceKind, Terrain, Vec2 } from '../core';
 import { buildingGroups, Fog } from './fog';
 import { GeoBuilder, hash01, shade } from './geo';
-import { cathedralTower, clockTower, LANDMARK_WALL, townHallFront } from './landmarks';
+import { breach, cathedralTower, clockTower, LANDMARK_WALL, townHallFront, train } from './landmarks';
 
 /** Height of one elevation level, in board units. */
 export const LEVEL = 0.8;
@@ -17,6 +17,7 @@ const SURFACE: Record<SurfaceKind, number> = {
   paving: 0x8a867a,
   grass: 0x5d7348,
   water: 0x2f5566,
+  rail: 0x5f5a55,
 };
 const FASCIAS = [0x2f5a4e, 0x7a2f2c, 0x2b3f5c, 0xc49a3c, 0x40363f, 0x5b7a6d]; // shop signs
 const WALLS = [0x9c5a42, 0xa89a82, 0x8b8d88, 0xb06a4a]; // brick, render, flint, red brick
@@ -71,6 +72,10 @@ export class TerrainView {
         const color = shade(SURFACE[surface], 0.93 + hash01(x, y) * 0.12 + ((x + y) % 2 ? 0.035 : 0));
         const h = groundY(map, x, y) - (water ? 0.12 : 0);
         b.flat(x, y, x + 1, y + 1, h, color);
+        if (surface === 'rail') {
+          for (const s of [0.25, 0.75]) b.flat(x + 0.06, y + s - 0.09, x + 0.94, y + s + 0.09, h + 0.006, 0x4b3f35);
+          for (const s of [0.2, 0.8]) b.flat(x + s - 0.035, y, x + s + 0.035, y + 1, h + 0.012, 0xa9b0b3);
+        }
         // Skirts down to lower neighbours (and round the edge of the board).
         const side = 0x6d5a48;
         const drop = (nx: number, ny: number) => {
@@ -108,7 +113,8 @@ export class TerrainView {
     const h = storeys * STOREY;
 
     // The Clock Tower's model stands in for the whole building.
-    for (const i of mark === 'clockTower' ? [] : tiles) {
+    const solid = mark === 'clockTower' || mark === 'train' || mark === 'breach';
+    for (const i of solid ? [] : tiles) {
       const x = i % map.width;
       const y = Math.floor(i / map.width);
       const has = (nx: number, ny: number) =>
@@ -157,6 +163,10 @@ export class TerrainView {
     const d = y1 - y0;
     if (mark === 'clockTower') {
       top = clockTower(b, cx, cy, Math.sqrt(tiles.length));
+    } else if (mark === 'train') {
+      top = train(b, x0, y0, x1, y1);
+    } else if (mark === 'breach') {
+      top = breach(b, x0, y0, x1, y1);
     } else if (tiles.length === w * d && Math.min(w, d) >= 2) {
       // Plain rectangle: pitched roof with gable ends.
       const rise = Math.min(1.1, Math.min(w, d) * 0.3);
@@ -246,7 +256,7 @@ export class TerrainView {
           const ax = look.turn === 2 ? x - 1 : x;
           const ay = look.turn === 1 ? y - 1 : y;
           const style =
-            look.style === 'car' ? paint(ax, ay) : look.style === 'stall' ? `stall${Math.floor(hash01(ax, ay, 6) * AWNINGS.length)}` : look.style;
+            look.style === 'car' ? paint(ax, ay) : look.style === 'stall' ? `stall${Math.floor(hash01(ax, ay, 6) * AWNINGS.length)}` : look.style === 'ruin' && t.propCover[i] === Cover.Full ? 'ruinFull' : look.style;
           put(style, x + 0.5, y + 0.5, (look.turn * Math.PI) / 2, gy);
         } else if (t.kind[i] === Tile.Prop) {
           if (t.propCover[i] === Cover.Full) put('crates', x + 0.5, y + 0.5, 0, gy);
@@ -362,6 +372,20 @@ function propGeometry(style: string): BufferGeometry {
         .box(0, 1.1, 0, 1, 0.5, 1, 0x587545, { top: 1.15 })
         .box(0, 1.6, 0, 1.15, 0.7, 1.15, 0x638350, { top: 0.45, yaw: 0.3 });
       break;
+    case 'hedge':
+      b.box(0, 0, 0, 1.02, 0.62, 0.56, 0x3f5f36, { top: 0.94 })
+        .box(-0.2, 0.5, 0.02, 0.5, 0.24, 0.48, 0x4c7040, { top: 0.7 })
+        .box(0.28, 0.48, -0.03, 0.46, 0.2, 0.46, 0x476a3c, { top: 0.7 });
+      break;
+    case 'ruin': // half: worn stump
+    case 'ruinFull': {
+      const tall = style === 'ruinFull';
+      b.box(0, 0, 0, 1.02, tall ? 1.15 : 0.5, 0.42, 0x8d8f88)
+        .box(0, 0.22, 0, 1.04, 0.07, 0.45, 0xa35d46)
+        .box(tall ? -0.2 : 0.22, tall ? 1.15 : 0.5, 0, 0.5, tall ? 0.26 : 0.14, 0.38, 0x989a92);
+      if (tall) b.box(0, 0.72, 0, 1.04, 0.07, 0.45, 0xa35d46);
+      break;
+    }
     case 'bins':
       b.box(-0.22, 0, 0, 0.38, 0.6, 0.42, 0x3f5a45, { top: 1.12 })
         .box(-0.22, 0.6, 0, 0.46, 0.06, 0.5, 0x2c3f31)

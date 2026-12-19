@@ -28,6 +28,9 @@ const W = {
   spacing: 0.9,
   /** Per tile still to cover when nobody is in sight: strong enough to leave good cover. */
   hunting: 2.5,
+  /** Per tile away from the place to be held, or the way out, while there are foes about. */
+  holdGround: 4,
+  headForExit: 2.5,
   /** Per tile away from the prey (melee units). */
   rush: 3,
   /** A full-damage, 100% shot is worth this. */
@@ -47,6 +50,8 @@ const PREFERRED_DISTANCE = 8;
 /** With nobody in sight, ranged units close in instead of sitting at their ideal distance. */
 const HUNTING_DISTANCE = 1;
 const UNREACHABLE = 200;
+/** After this many turns nobody sits and waits any more, so a stand-off always ends. */
+const PATIENCE = 15;
 /** Foes further away than this don't influence cover choice. */
 const THREAT_RANGE = 20;
 
@@ -56,7 +61,8 @@ const ORDER: Partial<Record<Unit['archetype'], number>> = { warden: 0, lanceman:
 export function chooseCommand(map: MapGrid, s: GameState): Command {
   const mine = s.phase === 'player' ? 'player' : 'hollow';
   const foes = activeUnits(s, mine === 'player' ? 'hollow' : 'player');
-  if (foes.length === 0) return { type: 'endTurn' };
+  // With the field clear there may still be somewhere to get to.
+  if (foes.length === 0 && !(mine === 'player' && s.objective.kind === 'reachEvac')) return { type: 'endTurn' };
   const ready = activeUnits(s, mine)
     .filter((u) => canAct(s, u) && !isDormant(s, u))
     .sort((a, b) => (ORDER[a.archetype] ?? 2) - (ORDER[b.archetype] ?? 2));
@@ -76,10 +82,21 @@ function planUnit(map: MapGrid, s: GameState, u: Unit, foes: Unit[]): Command {
 
   const fields = foes.map((f) => walkingDistance(map, s, u, f));
   const here = grid.toIndex(map, u.pos.x, u.pos.y);
-  const ideal = foes.some((f) => unitCanSee(map, s, u, f)) ? PREFERRED_DISTANCE : HUNTING_DISTANCE;
+  const contact = foes.some((f) => unitCanSee(map, s, u, f));
+  let ideal = contact ? PREFERRED_DISTANCE : HUNTING_DISTANCE;
+  // With nobody to fight, or a blade in hand, the mission's goal pulls as well.
+  const goal = goalField(map, s, u);
+  if (goal && u.faction === 'player' && !contact) {
+    fields.splice(0, fields.length, goal);
+    ideal = 0;
+  } else if (goal && u.faction === 'hollow' && (!contact || w.melee)) fields.push(goal);
+
+  // Fighting for a place, the squad does not stray far from it.
+  const leash = goal && u.faction === 'player' && contact ? (s.objective.kind === 'defend' ? W.holdGround : W.headForExit) : 0;
+  const pull = (i: number) => (leash ? goal![i]! * leash : 0);
 
   const stay = bestFollowup(map, s, u, foes);
-  let best = tileValue(map, s, u, u.pos, here, foes, fields, ideal) + stay.value;
+  let best = tileValue(map, s, u, u.pos, here, foes, fields, ideal) + stay.value - pull(here);
   let bestCmd: Command = stay.cmd ?? { type: 'hunker', unitId: u.id };
 
   if (!w.melee && u.ammo === 1 && W.reload + best - stay.value > best) {
@@ -94,7 +111,7 @@ function planUnit(map: MapGrid, s: GameState, u: Unit, foes: Unit[]): Command {
     if (i === here) continue;
     const p = grid.fromIndex(map, i);
     if (Object.values(s.units).some((o) => o.life !== 'dead' && grid.samePos(o.pos, p))) continue;
-    let score = tileValue(map, s, u, p, i, foes, fields, ideal) - node.cost * 0.05;
+    let score = tileValue(map, s, u, p, i, foes, fields, ideal) - node.cost * 0.05 - pull(i);
     // Moving under suppression draws fire.
     if (hasStatus(u, 'suppressed')) score -= 15;
     if (node.cost <= blue && u.ap >= 2) score += bestFollowup(map, s, { ...u, pos: p }, foes).value;
@@ -127,15 +144,16 @@ function bestFollowup(map: MapGrid, s: GameState, u: Unit, foes: Unit[]): Follow
     v += p * W.wounded * (1 - f.hp / f.maxHp);
     if (h.flanked) v += p * W.flank;
     offer(v, { type: 'shoot', unitId: u.id, targetId: f.id });
-    if (u.abilities.includes('suppress') && !u.cooldowns.suppress && !hasStatus(u, 'suppressed') && u.ammo >= 2 && !hasStatus(f, 'suppressed') && h.total < 55) {
+    if (u.abilities.includes('suppress') && !u.cooldowns.suppress && !hasStatus(u, 'suppressed') && u.ammo >= 2 && !hasStatus(f, 'suppressed') && h.total < 55 && s.turn <= PATIENCE) {
       offer(W.suppress, { type: 'ability', unitId: u.id, ability: 'suppress', targetId: f.id });
     }
   }
-  if (!w.melee && u.ammo > 0) {
+  if (!w.melee && u.ammo > 0 && s.turn <= PATIENCE) {
     const ow = contact ? W.overwatchInContact : u.archetype === 'warden' ? W.wardenOverwatch : W.overwatch;
     offer(ow, { type: 'overwatch', unitId: u.id });
   }
-  if (u.hp <= u.maxHp / 3 && !w.melee) offer(W.hunker, { type: 'hunker', unitId: u.id });
+  // The squad only takes cover from something: hiding from nobody would never end.
+  if (u.hp <= u.maxHp / 3 && !w.melee && s.turn <= PATIENCE && (contact || u.faction === 'hollow')) offer(W.hunker, { type: 'hunker', unitId: u.id });
   return best;
 }
 
@@ -165,7 +183,20 @@ function tileValue(
   }
   let v = n ? (sum / n) * W.cover : 0;
   if (exposed) v += W.exposed;
-  return v - Math.abs(near - ideal) * (ideal === HUNTING_DISTANCE ? W.hunting : W.spacing);
+  if (s.turn > PATIENCE) v /= 3;
+  return v - Math.abs(near - ideal) * (ideal <= HUNTING_DISTANCE ? W.hunting : W.spacing);
+}
+
+/** Walking distance to the ground this side wants: the way out, or the place being held. */
+function goalField(map: MapGrid, s: GameState, u: Unit): Float32Array | null {
+  const o = s.objective;
+  if (o.kind === 'eliminateAll' || (o.kind === 'reachEvac' && u.faction === 'hollow')) return null;
+  const tiles = map.zones[o.zone] ?? [];
+  const mid = tiles[Math.floor(tiles.length / 2)];
+  if (!mid) return null;
+  const out = walkingDistance(map, s, u, { ...u, pos: mid });
+  for (const p of tiles) out[grid.toIndex(map, p.x, p.y)] = 0;
+  return out;
 }
 
 /** Walking distance in tiles from every tile to foe `f`, for a unit on u's side. */

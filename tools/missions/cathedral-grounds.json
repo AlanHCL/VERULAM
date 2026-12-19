@@ -1,0 +1,24 @@
+{
+  "id": "cathedral-grounds",
+  "name": "Cathedral Grounds",
+  "brief": "Four hundred people are sheltering in the Cathedral, under bricks the Romans made. The Hollow are gathering on the south lawns as if they remember the place. Come up from the park and drive them off before they try the doors.",
+  "win": "The lawns are clear and the Cathedral doors are open again.",
+  "lose": "The Cathedral is surrounded, and nobody inside can get out.",
+  "centre": { "lat": 51.750255, "lon": -0.342564 },
+  "bearing": 21.6,
+  "width": 44,
+  "height": 42,
+  "paths": true,
+  "ground": "grass",
+  "seed": 1077,
+  "objective": { "kind": "eliminateAll" },
+  "player": [[3, 39], [5, 39], [7, 40], [4, 37]],
+  "pods": [
+    { "id": "p1", "at": [13, 26], "units": ["drudge", "lanceman"] },
+    { "id": "p2", "at": [33, 37], "units": ["lanceman", "drudge"] },
+    { "id": "p3", "at": [5, 17], "units": ["lanceman"] },
+    { "id": "p4", "at": [20, 15], "units": ["warden", "drudge"] }
+  ],
+  "props": { "stalls": 0, "cars": 0, "street": 16, "walls": 4, "trees": 12, "hedges": 12, "ruins": 8 },
+  "landmarks": [{ "kind": "cathedralTower", "name": "St Albans Cathedral", "at": { "lat": 51.750413, "lon": -0.342136 }, "levels": 4 }]
+}

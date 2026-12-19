@@ -1,6 +1,7 @@
 // The list of missions and how each one is loaded.
 import { setupMission } from '../core';
-import type { GameState, MapGrid, Objective } from '../core';
+import { DISTRICTS } from '../campaign/districts';
+import type { GameState, MapGrid, Objective, SquadMember } from '../core';
 import { decodeMission } from './format';
 import type { MissionFile } from './format';
 import { buildTestGrid, SQUAD } from './testGrid';
@@ -11,6 +12,7 @@ export interface Mission {
   id: string;
   name: string;
   brief: string;
+  goal?: string;
   win: string;
   lose: string;
   map: MapGrid;
@@ -30,12 +32,12 @@ const fromFile = (id: string, name: string): Entry => ({
     const res = await fetch(`${import.meta.env.BASE_URL}maps/${id}.json`);
     if (!res.ok) throw new Error(`${id}: ${res.status}`);
     const f = (await res.json()) as MissionFile;
-    return { id, name: f.name, brief: f.brief, win: f.win, lose: f.lose, map: decodeMission(f), objective: f.objective };
+    return { id, name: f.name, brief: f.brief, ...(f.goal ? { goal: f.goal } : {}), win: f.win, lose: f.lose, map: decodeMission(f), objective: f.objective };
   },
 });
 
 export const MISSIONS: Entry[] = [
-  fromFile('st-peters-street', 'St Peter’s Street'),
+  ...DISTRICTS.map((d) => fromFile(d.id, d.name)),
   {
     id: 'test-cordon',
     name: 'Practice skirmish',
@@ -67,6 +69,6 @@ export function loadMission(mapId: string): Promise<Mission> {
   return p;
 }
 
-export function newGame(m: Mission, seed: number): GameState {
-  return setupMission(m.map, { seed, squad: SQUAD, objective: m.objective });
+export function newGame(m: Mission, seed: number, squad: SquadMember[] = SQUAD): GameState {
+  return setupMission(m.map, { seed, squad, objective: m.objective });
 }

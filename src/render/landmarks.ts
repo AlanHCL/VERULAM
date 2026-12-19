@@ -97,4 +97,47 @@ export function townHallFront(b: GeoBuilder, x0: number, x1: number, z: number, 
   return top;
 }
 
-export const LANDMARK_WALL = { clockTower: FLINT, cathedralTower: 0xb08468, townHall: STUCCO };
+/** Two coaches of a stopped train, filling the rectangle x0..x1 by z0..z1. Returns its height. */
+export function train(b: GeoBuilder, x0: number, z0: number, x1: number, z1: number): number {
+  const along = z1 - z0 >= x1 - x0;
+  const len = along ? z1 - z0 : x1 - x0;
+  const [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  const box = (t: number, y: number, side: number, l: number, h: number, w: number, color: number, o = {}) =>
+    along ? b.box(cx + side, y, cz + t, w, h, l, color, o) : b.box(cx + t, y, cz + side, l, h, w, color, o);
+  const cars = Math.max(1, Math.round(len / 7));
+  const l = len / cars;
+  for (let k = 0; k < cars; k++) {
+    const t = -len / 2 + l * (k + 0.5);
+    for (const e of [-1, 1]) box(t + e * l * 0.32, 0, 0, l * 0.16, 0.3, 1.3, 0x24282b);
+    box(t, 0.26, 0, l - 0.22, 1.36, 1.64, 0xd9d6cc);
+    box(t, 0.3, 0, l - 0.2, 0.34, 1.68, 0x2f4a5c);
+    box(t, 0.84, 0, l - 0.6, 0.42, 1.69, 0x1f2a31);
+    box(t, 1.62, 0, l - 0.22, 0.2, 1.64, 0x6b7478, { top: 0.82 });
+    for (const e of [-1, 1]) box(t + e * l * 0.2, 0.3, 0, 0.5, 1.1, 1.72, 0xc79a3a);
+    if (k < cars - 1) box(t + l / 2, 0.3, 0, 0.3, 1.1, 1.1, 0x2b3033);
+  }
+  return 1.82;
+}
+
+/** The dig: a broken Roman vault with something glowing down inside. */
+export function breach(b: GeoBuilder, x0: number, z0: number, x1: number, z1: number): number {
+  const [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  const [w, d] = [x1 - x0, z1 - z0];
+  b.box(cx, 0, cz, w - 0.1, 0.16, d - 0.1, 0x57493a);
+  b.box(cx, 0.17, cz, w * 0.62, 0.02, d * 0.62, 0x0d1512);
+  b.box(cx, 0.19, cz, w * 0.34, 0.02, d * 0.34, 0x58c9a0);
+  // Ragged courses of flint and tile round the hole.
+  for (let k = 0; k < 14; k++) {
+    const a = (k / 14) * Math.PI * 2;
+    const h = 0.45 + ((k * 7) % 5) * 0.2;
+    const [x, z] = [cx + Math.cos(a) * w * 0.4, cz + Math.sin(a) * d * 0.4];
+    b.box(x, 0.1, z, 0.62, h, 0.5, k % 3 ? FLINT : shade(FLINT, 0.85), { yaw: -a + Math.PI / 2 });
+    b.box(x, 0.1 + h * 0.5, z, 0.65, 0.07, 0.53, BRICK, { yaw: -a + Math.PI / 2 });
+  }
+  // What is left of the arch.
+  for (const e of [-1, 1]) b.box(cx + e * w * 0.26, 0.1, cz - d * 0.36, 0.5, 1.7, 0.5, STONE);
+  b.box(cx, 1.8, cz - d * 0.36, w * 0.52 + 0.6, 0.32, 0.56, STONE).box(cx, 2.12, cz - d * 0.36, 0.5, 0.2, 0.6, BRICK);
+  return 2.3;
+}
+
+export const LANDMARK_WALL = { clockTower: FLINT, cathedralTower: 0xb08468, townHall: STUCCO, train: 0x2f4a5c, breach: 0x4a4640 };

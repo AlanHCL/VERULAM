@@ -2,12 +2,16 @@
 // reports taps back as (action, argument) pairs taken from data-act / data-arg.
 import { ICONS } from './icons';
 import type { IconName } from './icons';
+import { cityMapHtml } from './cityMap';
+import type { MapNode } from './cityMap';
 import { titleArt } from './titleArt';
 
 export interface UnitCard {
   id: string;
   name: string;
   role: string;
+  /** Promotions, shown as stars. */
+  rank: number;
   hp: number;
   maxHp: number;
   ap: number;
@@ -59,6 +63,8 @@ export interface Dialog {
   title: string;
   lead: string;
   body?: string;
+  /** The city map, with a marker for each district. */
+  map?: MapNode[];
   buttons: { act: string; arg?: string; label: string; primary?: boolean }[];
   /** Small print under the buttons. */
   foot?: string;
@@ -159,7 +165,7 @@ export class Hud {
               : `<span class="ap">${'●'.repeat(c.ap)}${'○'.repeat(2 - c.ap)}</span><span class="ammo">${c.ammo}/${c.clip}</span>`;
           return `<button class="card ${c.state} ${c.selected ? 'sel' : ''}" data-act="select" data-arg="${c.id}"
             aria-label="${c.name}, ${c.role}, ${c.hp} of ${c.maxHp} health, ${c.ap} actions left">
-            <b>${c.name}</b><small>${c.role}</small><span class="hp">${pips}</span><span class="foot">${foot}</span></button>`;
+            <b>${c.name}</b><small>${c.role}${c.rank ? ` <u>${'★'.repeat(c.rank)}</u>` : ''}</small><span class="hp">${pips}</span><span class="foot">${foot}</span></button>`;
         })
         .join(''),
     );
@@ -213,12 +219,13 @@ export class Hud {
     this.put(
       this.parts.dialog,
       d
-        ? `<div class="sheet ${d.hero ? 'hero' : ''}" role="dialog" aria-label="${d.title}"><h1>${d.title}</h1><p class="lead">${d.lead}</p>${d.body ?? ''}
+        ? `<div class="sheet ${d.hero ? 'hero' : ''} ${d.map ? 'wide' : ''}" role="dialog" aria-label="${d.title}"><h1>${d.title}</h1><p class="lead">${d.lead}</p>${d.map ? cityMapHtml(d.map) : ''}${d.body ?? ''}
           <div class="buttons">${d.buttons
             .map((b) => `<button class="${b.primary ? 'confirm' : ''}" data-act="${b.act}" data-arg="${b.arg ?? ''}">${b.label}</button>`)
             .join('')}</div>${d.foot ? `<p class="foot">${d.foot}</p>` : ''}</div>`
         : '',
     );
+    if (!focus) this.parts.dialog.scrollTop = 0;
     if (d) this.parts.dialog.querySelector<HTMLElement>(focus ? `[data-act=${focus}]` : 'button.confirm')?.focus({ preventScroll: true });
   }
 }

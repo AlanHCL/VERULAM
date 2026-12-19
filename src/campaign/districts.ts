@@ -1,0 +1,31 @@
+// The five districts, where they stand in the city, and what opens them up.
+import type { Campaign } from './campaign';
+
+export interface District {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  /** Districts that must be held first. */
+  needs: string[];
+  /** Where the map button sits relative to the true spot, in buttons, so that none overlap. */
+  nudge: [x: number, y: number];
+}
+
+export const DISTRICTS: District[] = [
+  { id: 'st-peters-street', name: 'St Peter’s Street', lat: 51.752468, lon: -0.338682, needs: [], nudge: [0.5, -1] },
+  { id: 'clock-tower', name: 'Clock Tower', lat: 51.751356, lon: -0.340484, needs: ['st-peters-street'], nudge: [0.45, 0.45] },
+  { id: 'cathedral-grounds', name: 'Cathedral', lat: 51.750255, lon: -0.342564, needs: ['st-peters-street'], nudge: [-0.6, 0.9] },
+  { id: 'verulamium-park', name: 'Verulamium Park', lat: 51.750679, lon: -0.350384, needs: ['clock-tower', 'cathedral-grounds'], nudge: [0, 0] },
+  { id: 'city-station', name: 'City Station', lat: 51.7502, lon: -0.3278, needs: ['verulamium-park'], nudge: [0, 0] },
+];
+
+export type DistrictState = 'held' | 'open' | 'locked';
+
+export function districtState(c: Campaign, d: District): DistrictState {
+  if (c.held[d.id] !== undefined) return 'held';
+  return d.needs.every((n) => c.held[n] !== undefined) ? 'open' : 'locked';
+}
+
+export const isDistrict = (id: string): boolean => DISTRICTS.some((d) => d.id === id);
+export const cityHeld = (c: Campaign): boolean => DISTRICTS.every((d) => c.held[d.id] !== undefined);

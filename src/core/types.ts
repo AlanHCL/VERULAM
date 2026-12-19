@@ -37,15 +37,17 @@ export interface Terrain {
   edgeW: CoverLevel[];
 }
 
-export type SurfaceKind = 'road' | 'paving' | 'grass' | 'water';
+export type SurfaceKind = 'road' | 'paving' | 'grass' | 'water' | 'rail';
 
 export interface PodSpawn {
   id: string;
   at: Vec2;
   units: EnemyType[];
+  /** Turn on which this group marches on the squad, seen or not. */
+  wakes?: number;
 }
 
-export type LandmarkKind = 'clockTower' | 'cathedralTower' | 'townHall';
+export type LandmarkKind = 'clockTower' | 'cathedralTower' | 'townHall' | 'train' | 'breach';
 
 export interface BuildingInfo {
   levels: number;
@@ -59,7 +61,7 @@ export interface PropLook {
   x: number;
   y: number;
   /** Cars and stalls cover two tiles: each tile draws one half. */
-  style: 'car' | 'stall' | 'bins' | 'bench' | 'planter' | 'crates' | 'barrier' | 'tree';
+  style: 'car' | 'stall' | 'bins' | 'bench' | 'planter' | 'crates' | 'barrier' | 'tree' | 'hedge' | 'ruin';
   /** Quarter turns anticlockwise seen from above. */
   turn: number;
   /** Full cover (tall) rather than half. */
@@ -154,6 +156,8 @@ export interface Unit {
   /** Player turns left before a downed unit dies; null if not bleeding (or stabilised). */
   bleedOut: number | null;
   statuses: StatusEffect[];
+  /** Enemies put down in this mission. */
+  kills?: number;
   /** Enemies only. Units without a pod are always active. */
   podId?: string;
 }
@@ -162,6 +166,7 @@ export interface Pod {
   id: string;
   unitIds: string[];
   activated: boolean;
+  wakes?: number;
 }
 
 // ---------- Game state ----------
@@ -252,7 +257,7 @@ export type GameEvent =
   | { type: 'reloaded'; unitId: string }
   | { type: 'statusChanged'; unitId: string; statuses: StatusEffect[] }
   | { type: 'abilityUsed'; unitId: string; ability: AbilityId; targetId?: string }
-  | { type: 'podActivated'; podId: string; unitIds: string[] }
+  | { type: 'podActivated'; podId: string; unitIds: string[]; marching?: boolean }
   | { type: 'concealmentBroken' }
   | { type: 'phaseChanged'; phase: Phase; turn: number }
   | { type: 'missionEnded'; outcome: 'victory' | 'defeat' };

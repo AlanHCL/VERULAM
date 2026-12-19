@@ -1,0 +1,24 @@
+{
+  "id": "clock-tower",
+  "name": "Clock Tower & French Row",
+  "brief": "The old bell still works. Ring it long enough and everyone hiding in the city will know there is somewhere safe to run to. The Hollow will hear it too. Keep them out of the tower until the streets have emptied.",
+  "goal": "Hold the Clock Tower",
+  "win": "The bell rang out over the whole city. People are coming in from the cellars.",
+  "lose": "The bell has stopped, and the Hollow have the tower.",
+  "centre": { "lat": 51.751356, "lon": -0.340284 },
+  "bearing": 29,
+  "width": 42,
+  "height": 42,
+  "seed": 1405,
+  "objective": { "kind": "defend", "zone": "tower", "turns": 7 },
+  "player": [[11, 30], [17, 31], [18, 28], [13, 32]],
+  "pods": [
+    { "id": "w1", "at": [24, 5], "units": ["drudge", "lanceman"], "wakes": 1 },
+    { "id": "w2", "at": [37, 39], "units": ["drudge", "lanceman"], "wakes": 2 },
+    { "id": "w3", "at": [11, 10], "units": ["lanceman", "drudge"], "wakes": 3 },
+    { "id": "w4", "at": [24, 1], "units": ["warden", "drudge"], "wakes": 4 }
+  ],
+  "zones": { "tower": [9, 25, 18, 32] },
+  "props": { "stalls": 0, "cars": 8, "street": 34, "walls": 6 },
+  "landmarks": [{ "kind": "clockTower", "name": "The Clock Tower" }]
+}

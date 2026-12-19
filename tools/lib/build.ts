@@ -13,6 +13,7 @@ export interface Recipe {
   id: string;
   name: string;
   brief: string;
+  goal?: string;
   win: string;
   lose: string;
   centre: LatLon;
@@ -22,13 +23,20 @@ export interface Recipe {
   seed: number;
   objective: Objective;
   player: [number, number][];
-  pods: { id: string; at: [number, number]; units: EnemyType[] }[];
-  zones?: Record<string, [number, number][]>;
+  pods: { id: string; at: [number, number]; units: EnemyType[]; wakes?: number }[];
+  /** Named areas, as the corners of a rectangle. Only its open tiles count. */
+  zones?: Record<string, [x0: number, y0: number, x1: number, y1: number]>;
   props: PropCounts;
+  paths?: boolean;
+  ground?: SurfaceKind;
+  /** Big things that are not on the real map: a train at a platform, the breach. */
+  blocks?: { kind: LandmarkKind; at: [number, number]; size: [number, number]; levels: number }[];
   /** Buildings, by OpenStreetMap name, that get a hand-made model. */
   landmarks?: {
     kind: LandmarkKind;
     name: string;
+    /** Real height in storeys, where OpenStreetMap does not say. */
+    levels?: number;
     /** Where the model stands, if not in the middle of the building. */
     at?: LatLon;
   }[];
@@ -63,6 +71,10 @@ export function sealPockets(r: Raster, [sx, sy]: [number, number]): void {
 export function buildMission(recipe: Recipe, osm: OsmExtract): MissionFile {
   const r = rasterise(osm, recipe);
   const { width: W, height: H } = r;
+  for (const { kind, at: [bx, by], size: [bw, bh], levels } of recipe.blocks ?? []) {
+    for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) r.building[y * W + x] = r.buildings.length;
+    r.buildings.push({ block: kind, levels, shop: false });
+  }
   const spawns = [...recipe.player, ...recipe.pods.map((p) => p.at)];
   for (const [x, y] of spawns) {
     if (r.building[y * W + x] !== -1 || r.surface[y * W + x] === 'water') throw new Error(`Spawn ${x},${y} is not on open ground`);
@@ -79,11 +91,27 @@ export function buildMission(recipe: Recipe, osm: OsmExtract): MissionFile {
   const rows = <T>(cells: T[], to: (c: T) => string) =>
     Array.from({ length: H }, (_, y) => cells.slice(y * W, y * W + W).map(to).join(''));
 
+  const taken = new Set(props.map((p) => p.y * W + p.x));
+  const zones = Object.fromEntries(
+    Object.entries(recipe.zones ?? {}).map(([name, [x0, y0, x1, y1]]) => {
+      const tiles: [number, number][] = [];
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const i = y * W + x;
+          if (r.building[i] === -1 && r.surface[i] !== 'water' && !taken.has(i)) tiles.push([x, y]);
+        }
+      }
+      if (tiles.length < 6) throw new Error(`Zone "${name}" has only ${tiles.length} open tiles`);
+      return [name, tiles];
+    }),
+  );
+
   const file: Omit<MissionFile, 'rev'> = {
     format: 1,
     id: recipe.id,
     name: recipe.name,
     brief: recipe.brief,
+    ...(recipe.goal ? { goal: recipe.goal } : {}),
     win: recipe.win,
     lose: recipe.lose,
     attribution: ATTRIBUTION,
@@ -94,18 +122,18 @@ export function buildMission(recipe: Recipe, osm: OsmExtract): MissionFile {
     objective: recipe.objective,
     player: recipe.player,
     pods: recipe.pods,
-    zones: recipe.zones ?? {},
+    zones,
     surface: rows(r.surface, (s: SurfaceKind) => SURFACE_CHARS[s]),
     building: rows(r.building, (b) => (b === -1 ? '.' : BUILDING_CHARS[used.indexOf(b)]!)),
     // Business names stay out of the game; only the shape and type of building are used.
     buildings: used.map((b) => {
-      const { levels, shop, name } = r.buildings[b]!;
-      const mark = recipe.landmarks?.find((l) => l.name === name);
+      const { levels, shop, name, block } = r.buildings[b]!;
+      const mark = recipe.landmarks?.find((l) => name !== undefined && l.name === name);
       const at = mark?.at && project(recipe, mark.at).map((v) => Math.round(v * 10) / 10);
       return {
-        levels,
+        levels: mark?.levels ?? levels,
         ...(shop ? { shop } : {}),
-        ...(mark ? { landmark: mark.kind } : {}),
+        ...(mark || block ? { landmark: mark?.kind ?? block! } : {}),
         ...(at ? { at: [at[0]!, at[1]!] as [number, number] } : {}),
       };
     }),

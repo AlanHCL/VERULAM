@@ -10,6 +10,11 @@ export interface PropCounts {
   street: number;
   /** Short runs of low wall across open ground. */
   walls: number;
+  /** For parks and lawns. */
+  trees?: number;
+  hedges?: number;
+  /** Chunks of old Roman wall. */
+  ruins?: number;
 }
 
 type Style = PropLook['style'];
@@ -94,6 +99,28 @@ export function placeProps(
     if (free(x, y)) place({ x, y, style: 'tree', turn: 0, full: true });
   }
 
+  const isGrass = (x: number, y: number) => r.surface[at(x, y)] === 'grass';
+  let trees = counts.trees ?? 0;
+  for (const [x, y] of spots) {
+    if (trees <= 0) break;
+    if (isGrass(x, y) && free(x, y) && roomy(x, y, 2) && place({ x, y, style: 'tree', turn: 0, full: true })) trees--;
+  }
+  // Hedges and ruined walls run for two to four tiles.
+  const rows = (style: 'hedge' | 'ruin', want: number) => {
+    for (const [x, y] of spots) {
+      if (want <= 0) return;
+      const down = rnd() < 0.4;
+      const n = 2 + Math.floor(rnd() * 3);
+      const cells = Array.from({ length: n }, (_, k): [number, number] => (down ? [x, y + k] : [x + k, y]));
+      if (!cells.every(([a, b]) => isGrass(a, b) && free(a, b) && roomy(a, b, 2))) continue;
+      if (place(...cells.map(([a, b], k): PropLook => ({ x: a, y: b, style, turn: down ? 1 : 0, full: style === 'ruin' && k % 2 === 0 })))) want--;
+    }
+  };
+  if (counts.ruins) rows('ruin', counts.ruins);
+  if (counts.hedges) rows('hedge', counts.hedges);
+
+  const byRail = (x: number, y: number) => !none(x, y, 3, (a, b) => r.surface[at(a, b)] === 'rail');
+
   // Most cars are parked at the kerb, in line with it; the rest were left in the road.
   const park = (want: number, kerb: boolean) => {
     for (const [x, y] of spots) {
@@ -103,7 +130,7 @@ export function placeProps(
         if (!isRoad(x, y) || !isRoad(x2, y2) || !free(x, y) || !free(x2, y2)) continue;
         const side = (dx: number, dy: number) => !isRoad(x + dx, y + dy) && !isRoad(x2 + dx, y2 + dy);
         const atKerb = vertical ? side(-1, 0) || side(1, 0) : side(0, -1) || side(0, 1);
-        if (atKerb !== kerb || !roomy(x, y, 3) || !roomy(x2, y2, 3)) continue;
+        if (byRail(x, y) || atKerb !== kerb || !roomy(x, y, 3) || !roomy(x2, y2, 3)) continue;
         if (pair(x, y, vertical, 'car', false)) want--;
         break;
       }
@@ -127,6 +154,8 @@ export function placeProps(
     const wall = [[0, -1], [-1, 0], [0, 1], [1, 0]].findIndex(([dx, dy]) => solid(x + dx!, y + dy!));
     const pick = rnd();
     if (isRoad(x, y)) return place({ x, y, style: 'barrier', turn: 0, full: false });
+    if (r.surface[at(x, y)] === 'rail') return place({ x, y, style: pick < 0.5 ? 'crates' : 'barrier', turn: 0, full: pick < 0.5 });
+    if (isGrass(x, y) && counts.hedges) return place({ x, y, style: pick < 0.35 ? 'tree' : 'hedge', turn: pick < 0.7 ? 0 : 1, full: pick < 0.35 });
     if (wall >= 0) {
       const bins = pick < 0.6;
       return place({ x, y, style: bins ? 'bins' : 'crates', turn: wall, full: !bins });

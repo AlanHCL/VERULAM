@@ -11,6 +11,7 @@ import { download } from './lib/osm.ts';
 import type { OsmExtract } from './lib/osm.ts';
 import { bounds } from './lib/rasterise.ts';
 
+const GROUND: Record<string, string> = { g: ',', w: '~', t: '=' };
 const here = import.meta.dirname;
 const CACHE = join(here, 'cache');
 const OUT = join(here, '..', 'public', 'maps');
@@ -42,7 +43,7 @@ for (const id of ids) {
     file.building.forEach((row, y) => {
       const cells = [...row].map((c, x) => {
         const p = prop.get(`${x},${y}`);
-        return c !== '.' ? '#' : p ? (p === 'barrier' ? 'x' : p === 'bins' ? 'b' : p === 'bench' ? 'h' : p[0]!) : file.surface[y]![x] === 'r' ? ':' : '.';
+        return c !== '.' ? '#' : p ? (p === 'barrier' ? 'x' : p === 'bins' ? 'b' : p === 'bench' ? 'h' : p[0]!) : file.surface[y]![x] === 'r' ? ':' : (GROUND[file.surface[y]![x]!] ?? '.');
       });
       console.log(`${String(y).padStart(3)} ${cells.join('')}`);
     });

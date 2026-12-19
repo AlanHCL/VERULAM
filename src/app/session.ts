@@ -11,6 +11,7 @@ import {
   GRENADE,
   grid,
   hitChance,
+  inZone,
   moveTargets,
   pathTo,
   targetsFor,
@@ -27,7 +28,12 @@ import type { ActionButton, Dialog, HudModel, Panel } from '../ui/hud';
 import type { IconName } from '../ui/icons';
 import type { TableKind, TableMode } from '../xr/table';
 import { Director } from './director';
-import { loadGame, savedMapId, saveGame } from './save';
+import { campaignScreen, debriefScreen, endingScreen, newCampaignScreen, promotionScreen, squadScreen } from './campaignScreens';
+import { promote, settle, newCampaign, squadFor } from '../campaign/campaign';
+import type { Debrief } from '../campaign/campaign';
+import { isDistrict } from '../campaign/districts';
+import { canInstall, install, watchInstall } from './install';
+import { dropGame, loadCampaign, loadGame, savedMapId, saveCampaign, saveGame } from './save';
 
 /** What the player is lining up. Nothing here has happened yet: it takes a confirm to commit. */
 type Mode =
@@ -83,6 +89,9 @@ export class Session {
   /** How this device can show table mode, if at all. */
   private tableKind: TableKind | null = null;
   private table: TableMode | null = null;
+  private campaign = loadCampaign();
+  /** What the mission just won did for the squad. */
+  private debrief: Debrief | null = null;
   /** Has anything happened in this mission yet? */
   private started = false;
 
@@ -90,6 +99,9 @@ export class Session {
     this.hud = new Hud(hudRoot, (act, arg) => this.onAct(act, arg));
     void this.boot();
     void this.findHeadset();
+    watchInstall(() => {
+      if (this.currentDialog) this.hud.dialog(this.currentDialog());
+    });
     attachGestures(stage.canvas, {
       tap: (x, y) => this.onTap(x, y),
       pan: (...a) => stage.rig.pan(...a),
@@ -190,6 +202,7 @@ export class Session {
     this.mission = mission;
     this.state = s;
     this.stage.load(this.map, s);
+    if (s.objective.kind !== 'eliminateAll') this.stage.overlay.setZone(this.map.zones[s.objective.zone] ?? []);
     this.director = new Director(this.stage, this.map, s, (t) => this.hud.announce(t), () => this.draw(), this.mixer);
     this.mode = IDLE;
     this.selected = null;
@@ -225,8 +238,10 @@ export class Session {
       lead: TAGLINE,
       buttons: [
         ...(this.going ? [{ act: 'resume', label: 'Continue mission', primary: true }] : []),
-        { act: 'missions', label: 'Missions', primary: !this.going },
+        { act: 'campaign', label: 'Campaign', primary: !this.going },
+        { act: 'brief', arg: 'test-cordon', label: 'Practice skirmish' },
         ...this.tableButton(),
+        ...(canInstall() ? [{ act: 'install', label: 'Install app' }] : []),
         { act: 'howTo', label: 'How to play' },
         this.soundButton(),
         { act: 'credits', label: 'Credits' },
@@ -234,22 +249,15 @@ export class Session {
     }));
   }
 
-  private missionList(): void {
-    this.openDialog(() => ({
-      front: true,
-      title: 'Missions',
-      lead: this.going ? 'Starting a mission replaces the one in progress.' : 'Where will you make a stand?',
-      buttons: [
-        ...MISSIONS.map((m, k) => ({ act: 'brief', arg: m.id, label: m.name, primary: k === 0 })),
-        { act: 'mainMenu', label: 'Back' },
-      ],
-    }));
+  private campaignMap(): void {
+    this.mixer.setTheme(true);
+    this.openDialog(() => campaignScreen(this.campaign, this.going ? this.mission!.name : null));
   }
 
   /** Loading screen, which turns into the briefing once the map has arrived. */
   private async briefing(id: string): Promise<void> {
     const name = MISSIONS.find((m) => m.id === id)?.name ?? id;
-    const back = { act: 'missions', label: 'Back' };
+    const back = { act: isDistrict(id) ? 'campaign' : 'mainMenu', label: 'Back' };
     const loading = (): Dialog => ({ front: true, title: name, lead: 'Loading the map…', buttons: [back], foot: ATTRIBUTION });
     this.openDialog(loading);
     let next: () => Dialog;
@@ -259,7 +267,7 @@ export class Session {
         front: true,
         title: m.name,
         lead: 'St Albans, 2031',
-        body: `<p class="brief">${m.brief}</p>`,
+        body: `<p class="brief">${m.brief}</p><p class="orders">${orders(m)}</p>${this.going ? '<p class="orders">This replaces the mission in progress.</p>' : ''}`,
         buttons: [{ act: 'deploy', arg: id, label: 'Deploy', primary: true }, back],
         foot: ATTRIBUTION,
       });
@@ -312,7 +320,8 @@ export class Session {
     await this.running;
     this.abort = false;
     this.stage.clock.skip = false;
-    this.load(mission, newGame(mission, freshSeed()));
+    this.debrief = null;
+    this.load(mission, newGame(mission, freshSeed(), isDistrict(mission.id) ? squadFor(this.campaign) : undefined));
     this.started = false;
     saveGame(this.state);
     this.resume();
@@ -324,6 +333,11 @@ export class Session {
     const { state, events } = apply(this.map, this.state, cmd);
     this.state = state;
     this.started = true;
+    if (state.phase === 'ended' && isDistrict(this.mission!.id)) {
+      this.debrief = settle(this.campaign, this.mission!.id, state);
+      this.campaign = this.debrief.campaign;
+      saveCampaign(this.campaign);
+    }
     saveGame(state); // before animating, so closing the tab mid-animation loses nothing
     await this.director.play(events, state);
   }
@@ -381,16 +395,22 @@ export class Session {
     const lost = this.squad.filter((u) => u.life === 'dead').length;
     this.inDialog = true;
     this.draw();
-    this.hud.dialog({
+    if (won && this.debrief) {
+      const { debrief, state, mission } = this;
+      this.openDialog(() => debriefScreen(debrief, state, mission!.win));
+      return;
+    }
+    const campaign = isDistrict(this.mission!.id);
+    this.openDialog(() => ({
       title: won ? 'Ground held' : 'Ground lost',
       lead: won
         ? `${this.mission!.win} It took ${this.state.turn} turns. ${standing} of ${this.squad.length} still standing${lost ? `, ${lost} lost` : ''}.`
-        : `Nobody is left standing. ${this.mission!.lose}`,
+        : `${standing ? '' : 'Nobody is left standing. '}${this.mission!.lose}${campaign ? ' The squad you set out with can try again.' : ''}`,
       buttons: [
-        { act: 'restart', label: 'Play again', primary: true },
-        { act: 'mainMenu', label: 'Main menu' },
+        { act: 'restart', label: won ? 'Play again' : 'Try again', primary: true },
+        campaign ? { act: 'campaign', label: 'City map' } : { act: 'mainMenu', label: 'Main menu' },
       ],
-    });
+    }));
   }
 
   // ---------- Selection and previews ----------
@@ -662,8 +682,54 @@ export class Session {
       case 'table':
         void this.enterTable();
         return;
-      case 'missions':
-        this.missionList();
+      case 'campaign':
+        this.campaignMap();
+        return;
+      case 'squad':
+        this.openDialog(() => squadScreen(this.campaign));
+        return;
+      case 'promote': {
+        const [id, pick] = arg.split(':');
+        const make = () => promotionScreen(this.campaign, id!, pick) ?? squadScreen(this.campaign);
+        this.openDialog(make);
+        return;
+      }
+      case 'takePerk': {
+        const [id, perk] = arg.split(':');
+        this.campaign = promote(this.campaign, id!, perk!);
+        saveCampaign(this.campaign);
+        this.mixer.play('confirm');
+        this.openDialog(() => squadScreen(this.campaign));
+        return;
+      }
+      case 'ending':
+        this.mixer.setTheme(true);
+        this.openDialog(() => endingScreen(this.campaign));
+        return;
+      case 'newCampaign':
+        this.openDialog(newCampaignScreen);
+        return;
+      case 'wipeCampaign':
+        this.campaign = newCampaign();
+        saveCampaign(this.campaign);
+        if (this.mission && isDistrict(this.mission.id)) {
+          this.started = false; // the mission in progress belonged to the old campaign
+          dropGame();
+        }
+        this.campaignMap();
+        return;
+      case 'install':
+        void install().then((asked) => {
+          if (asked) this.mainMenu();
+          else {
+            this.openDialog(() => ({
+              front: true,
+              title: 'Install app',
+              lead: 'Open this page in Safari, tap Share, then “Add to Home Screen”. After that the game also works without a connection.',
+              buttons: [{ act: 'mainMenu', label: 'Back', primary: true }],
+            }));
+          }
+        });
         return;
       case 'brief':
         void this.briefing(arg);
@@ -788,6 +854,7 @@ export class Session {
           id: c.id,
           name: c.name,
           role: ARCHETYPES[c.archetype].label,
+          rank: c.rank,
           hp: c.hp,
           maxHp: c.maxHp,
           ap: c.ap,
@@ -805,9 +872,22 @@ export class Session {
   }
 
   private objective(s: GameState): string {
-    // Count only what the squad knows about: kills, not how many are left out there.
-    const down = Object.values(s.units).filter((x) => x.faction === 'hollow' && x.life === 'dead').length;
-    return `Clear the Hollow · ${down} down`;
+    const o = s.objective;
+    const left = (n: number) => `${n} turn${n === 1 ? '' : 's'} left`;
+    const units = Object.values(s.units).filter((u) => u.life === 'ok');
+    if (o.kind === 'eliminateAll') {
+      // Count only what the squad knows about: kills, not how many are left out there.
+      const down = Object.values(s.units).filter((x) => x.faction === 'hollow' && x.life === 'dead').length;
+      return `Clear the Hollow · ${down} down`;
+    }
+    const inside = (u: Unit) => inZone(this.map.zones[o.zone], u.pos);
+    const goal = this.mission!.goal ?? this.mission!.name;
+    if (o.kind === 'defend') {
+      const held = units.some((u) => u.faction === 'player' && inside(u));
+      return `${held ? goal : 'Nobody is holding it. Get back there'} · ${left(Math.max(0, o.turns - s.turn + 1))}`;
+    }
+    const squad = units.filter((u) => u.faction === 'player');
+    return `${goal} · ${squad.filter(inside).length} of ${squad.length} there${o.turnLimit ? ` · ${left(Math.max(0, o.turnLimit - s.turn + 1))}` : ''}`;
   }
 
   private actions(u: Unit): ActionButton[] {
@@ -876,6 +956,19 @@ export class Session {
         };
       }
     }
+  }
+}
+
+/** What has to be done to win, spelled out for the briefing. */
+function orders(m: Mission): string {
+  const o = m.objective;
+  switch (o.kind) {
+    case 'eliminateAll':
+      return `Orders: clear every last one of the Hollow${o.turnLimit ? ` within ${o.turnLimit} turns` : ''}.`;
+    case 'defend':
+      return `Orders: hold the marked ground for ${o.turns} turns. If the Hollow stand on it at the end of their turn and none of your squad do, it is lost.`;
+    case 'reachEvac':
+      return `Orders: get everyone who can still walk to the marked ground${o.turnLimit ? ` within ${o.turnLimit} turns` : ''}. You do not have to fight them all.`;
   }
 }
 
