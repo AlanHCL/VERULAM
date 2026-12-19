@@ -1,11 +1,23 @@
 // Plays core GameEvents as animation. Keeps `shown`, a copy of the state as the player
 // currently sees it, which catches up with the real state event by event.
 import { canSeePos, getWeapon, visibleEnemies, visibleTiles } from '../core';
-import type { GameEvent, GameState, MapGrid, Unit, Vec2 } from '../core';
+import type { GameEvent, GameState, MapGrid, Unit, Vec2, WeaponId } from '../core';
+import type { Mixer } from '../audio/mixer';
+import type { SoundName } from '../audio/sounds';
 import { groundY } from '../render/terrain';
 import type { Stage } from '../render/stage';
 
 const STEP_MS = 125;
+
+const GUN: Record<WeaponId, SoundName> = {
+  rifle: 'rifle',
+  shotgun: 'shotgun',
+  lmg: 'lmg',
+  smg: 'smg',
+  pilum: 'pilum',
+  crossbow: 'crossbow',
+  gladius: 'gladius',
+};
 
 function buzz(pattern: number | number[]): void {
   navigator.vibrate?.(pattern);
@@ -23,6 +35,7 @@ export class Director {
     state: GameState,
     private announce: (text: string) => void,
     private onShown: () => void,
+    private mixer: Mixer,
   ) {
     this.shown = structuredClone(state);
     this.refreshVision();
@@ -69,6 +82,23 @@ export class Director {
     );
   }
 
+  /** Plays a sound from where a unit stands. Silent while skipping, and for units out of sight. */
+  private sound(name: SoundName, id?: string): void {
+    if (this.stage.clock.skip) return;
+    const v = id ? this.stage.units.get(id) : undefined;
+    if (id && !v?.group.visible) return;
+    const p = v?.group.position;
+    this.mixer.play(name, p ? (this.stage.rig.toScreen(p.x, p.y, p.z).x / window.innerWidth) * 2 - 1 : 0);
+  }
+
+  /** Sound and projectile for one round. Resolves when it lands. */
+  private fire(u: Unit, targetId: string, miss: boolean): Promise<void> {
+    this.sound(GUN[u.weapon], u.id);
+    if (u.weapon === 'pilum') return this.stage.missile(u.id, targetId, miss, 'pilum');
+    if (u.weapon === 'crossbow') return this.stage.missile(u.id, targetId, miss, 'bolt');
+    return this.stage.tracer(u.id, targetId, miss, 0xffe9a8);
+  }
+
   async play(events: GameEvent[], after: GameState): Promise<void> {
     for (const e of events) await this.one(e, after);
     this.shown = structuredClone(after);
@@ -111,22 +141,26 @@ export class Director {
         if (e.reaction) void stage.popup(unit.id, 'REACTION', '#ffd46b');
         await clock.wait(e.reaction ? 380 : 260);
         if (w.melee) {
+          this.sound('gladius', unit.id);
           await clock.tween(130, (k) => view.lunge(k * 0.5));
           void clock.tween(200, (k) => view.lunge((1 - k) * 0.5));
         } else {
           unit.ammo = Math.max(0, unit.ammo - 1);
-          const color = unit.faction === 'player' ? 0xffe9a8 : 0x8ff5d4;
-          void clock.tween(180, (k) => view.lunge(-0.09 * Math.sin(k * Math.PI)));
-          for (let k = 0; k < (unit.weapon === 'lmg' || unit.weapon === 'smg' ? 3 : 1); k++) {
-            const shot = stage.tracer(unit.id, target.id, e.result === 'miss', color);
-            if (k === 0 && unit.weapon !== 'lmg' && unit.weapon !== 'smg') await shot;
-            else await clock.wait(70);
+          const spear = unit.weapon === 'pilum';
+          // Guns kick back; a spear is thrown with the whole body.
+          void clock.tween(spear ? 320 : 180, (k) => view.lunge((spear ? 0.22 : -0.09) * Math.sin(k * Math.PI)));
+          const auto = unit.weapon === 'lmg' || unit.weapon === 'smg';
+          for (let k = 0; k < (auto ? 3 : 1); k++) {
+            const shot = this.fire(unit, target.id, e.result === 'miss');
+            await (auto ? clock.wait(70) : shot);
           }
         }
         if (e.result === 'miss') {
+          this.sound('miss', target.id);
           void stage.popup(target.id, 'MISS', '#cfd4d6');
           await clock.wait(380);
         } else {
+          this.sound(e.result, target.id);
           buzz(e.result === 'crit' ? [40, 40, 90] : 45);
           if (e.result === 'crit') void stage.popup(target.id, 'CRITICAL', '#ffd46b');
         }
@@ -140,6 +174,7 @@ export class Director {
         view?.face(e.at.x - unit.pos.x, e.at.y - unit.pos.y);
         stage.rig.nudge(e.at.x + 0.5, e.at.y + 0.5);
         await stage.lob(unit.id, e.at);
+        this.sound('explosion');
         buzz([80, 30, 60]);
         shown.terrain = structuredClone(after.terrain);
         stage.terrain.setTerrain(shown.terrain);
@@ -158,6 +193,7 @@ export class Director {
         if (!unit || !view) return;
         unit.life = 'downed';
         unit.bleedOut = 3;
+        this.sound('downed', unit.id);
         buzz([120, 60, 120]);
         this.announce(`${unit.name} is down. 3 turns to stabilise.`);
         this.onShown();
@@ -168,6 +204,7 @@ export class Director {
       case 'killed':
       case 'bledOut':
         if (!unit || !view) return;
+        this.sound(unit.faction === 'player' ? 'downed' : 'hollowDeath', unit.id);
         if (unit.faction === 'player') this.announce(`${unit.name} has been lost.`);
         unit.life = 'dead';
         if (view.group.visible) {
@@ -183,6 +220,7 @@ export class Director {
       case 'stabilised':
         if (!unit) return;
         unit.bleedOut = null;
+        this.sound('heal', unit.id);
         void stage.popup(unit.id, 'STABLE', '#a6e3b0');
         this.onShown();
         await clock.wait(300);
@@ -192,6 +230,7 @@ export class Director {
         if (!unit || !view) return;
         unit.life = 'ok';
         unit.hp = e.hp;
+        this.sound('heal', unit.id);
         await clock.tween(420, (k) => (view.fallen = 1 - k));
         void stage.popup(unit.id, 'BACK UP', '#a6e3b0');
         this.onShown();
@@ -200,6 +239,7 @@ export class Director {
       case 'healed':
         if (!unit) return;
         unit.hp = e.hp;
+        this.sound('heal', unit.id);
         void stage.popup(unit.id, `+${e.amount}`, '#a6e3b0');
         this.onShown();
         await clock.wait(300);
@@ -208,6 +248,7 @@ export class Director {
       case 'reloaded':
         if (!unit) return;
         unit.ammo = getWeapon(unit.weapon).clipSize;
+        this.sound('reload', unit.id);
         void stage.popup(unit.id, 'RELOAD', '#ece6d8');
         await clock.wait(view?.group.visible ? 260 : 0);
         return;
@@ -216,6 +257,7 @@ export class Director {
         if (!unit) return;
         const before = unit.statuses.length;
         unit.statuses = e.statuses;
+        if (e.statuses.length > before) this.sound('ready', unit.id);
         this.onShown();
         // Let the player notice an enemy taking up overwatch or hunkering.
         if (unit.faction === 'hollow' && e.statuses.length > before && view?.group.visible) {
@@ -230,10 +272,10 @@ export class Director {
         if (e.ability !== 'suppress' || !unit || !view || !target || !stage.units.has(target.id)) return;
         view.face(target.pos.x - unit.pos.x, target.pos.y - unit.pos.y);
         stage.rig.nudge(target.pos.x + 0.5, target.pos.y + 0.5);
-        const color = unit.faction === 'player' ? 0xffe9a8 : 0x8ff5d4;
-        for (let k = 0; k < 6; k++) {
-          void stage.tracer(unit.id, target.id, true, color);
-          await clock.wait(80);
+        const hollow = unit.faction === 'hollow';
+        for (let k = 0; k < (hollow ? 3 : 6); k++) {
+          void this.fire(unit, target.id, true);
+          await clock.wait(hollow ? 220 : 80);
         }
         return;
       }
@@ -244,6 +286,7 @@ export class Director {
         if (seen.length) {
           const p = shown.units[seen[0]!]!.pos;
           stage.rig.focus(p.x + 0.5, p.y + 0.5);
+          this.sound('alert');
           this.announce('The Hollow have seen you');
           await clock.wait(650);
         }
@@ -259,11 +302,13 @@ export class Director {
         shown.phase = e.phase;
         shown.turn = e.turn;
         this.onShown();
+        this.sound(e.phase === 'enemy' ? 'hollowTurn' : 'playerTurn');
         this.announce(e.phase === 'enemy' ? 'Hollow turn' : `Turn ${e.turn}`);
         await clock.wait(500);
         return;
 
       case 'missionEnded':
+        this.mixer.play(e.outcome); // worth hearing even after a skipped turn
         await clock.wait(500);
         return;
     }
@@ -300,6 +345,7 @@ export class Director {
       }
       view.face(b.x - a.x, b.y - a.y);
       view.walking = true;
+      this.sound(mine ? 'step' : 'hollowStep', u.id);
       const y0 = groundY(map, a.x, a.y);
       const y1 = groundY(map, b.x, b.y);
       const vault = this.hop(a, b) ? 0.45 : 0;

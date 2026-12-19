@@ -2,6 +2,7 @@
 // reports taps back as (action, argument) pairs taken from data-act / data-arg.
 import { ICONS } from './icons';
 import type { IconName } from './icons';
+import { titleArt } from './titleArt';
 
 export interface UnitCard {
   id: string;
@@ -51,6 +52,8 @@ export interface HudModel {
 }
 
 export interface Dialog {
+  /** Shown over the title picture: hides the rest of the interface. */
+  front?: boolean;
   title: string;
   lead: string;
   body?: string;
@@ -62,8 +65,9 @@ export class Hud {
   private html = new Map<HTMLElement, string>();
   private banner: HTMLElement;
   private bannerTimer = 0;
+  private art: HTMLElement;
 
-  constructor(root: HTMLElement, private dispatch: (act: string, arg: string) => void) {
+  constructor(private root: HTMLElement, private dispatch: (act: string, arg: string) => void) {
     root.innerHTML = `
       <header class="top"></header>
       <nav class="side"></nav>
@@ -75,6 +79,7 @@ export class Hud {
           <section class="actions"></section>
         </div>
       </div>
+      <div class="art"></div>
       <div class="dialog"></div>`;
     const q = (s: string) => root.querySelector<HTMLElement>(s)!;
     this.parts = {
@@ -86,6 +91,7 @@ export class Hud {
       dialog: q('.dialog'),
     };
     this.banner = q('.banner');
+    this.art = q('.art');
     root.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (b) this.dispatch(b.dataset.act!, b.dataset.arg ?? '');
@@ -173,8 +179,11 @@ export class Hud {
     this.bannerTimer = window.setTimeout(() => this.banner.classList.remove('show'), 1700);
   }
 
-  dialog(d: Dialog | null): void {
+  /** `focus` names the button to focus; by default the primary one. */
+  dialog(d: Dialog | null, focus?: string): void {
     this.parts.dialog.classList.toggle('open', !!d);
+    this.root.classList.toggle('front', !!d?.front);
+    if (d?.front && !this.art.firstChild) this.art.innerHTML = titleArt();
     this.put(
       this.parts.dialog,
       d
@@ -184,6 +193,6 @@ export class Hud {
             .join('')}</div></div>`
         : '',
     );
-    if (d) this.parts.dialog.querySelector<HTMLElement>('button.confirm')?.focus({ preventScroll: true });
+    if (d) this.parts.dialog.querySelector<HTMLElement>(focus ? `[data-act=${focus}]` : 'button.confirm')?.focus({ preventScroll: true });
   }
 }

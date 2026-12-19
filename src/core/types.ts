@@ -72,7 +72,7 @@ export type PlayerClass = 'rifle' | 'scout' | 'heavy' | 'medic';
 export type EnemyType = 'drudge' | 'lanceman' | 'warden';
 export type UnitArchetype = PlayerClass | EnemyType;
 
-export type WeaponId = 'rifle' | 'shotgun' | 'lmg' | 'smg' | 'claws' | 'lance' | 'tombCannon';
+export type WeaponId = 'rifle' | 'shotgun' | 'lmg' | 'smg' | 'gladius' | 'pilum' | 'crossbow';
 export type AbilityId = 'steady' | 'snapshot' | 'suppress' | 'revive';
 
 export interface WeaponDef {

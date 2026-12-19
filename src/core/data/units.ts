@@ -36,15 +36,15 @@ export const ARCHETYPES: Record<UnitArchetype, ArchetypeDef> = {
   },
   drudge: {
     faction: 'hollow', label: 'Drudge', hp: 5, armour: 0, aim: 80, defence: 0,
-    mobility: 10, sight: SIGHT, weapon: 'claws', grenades: 0, medkits: 0, abilities: [],
+    mobility: 10, sight: SIGHT, weapon: 'gladius', grenades: 0, medkits: 0, abilities: [],
   },
   lanceman: {
     faction: 'hollow', label: 'Lanceman', hp: 6, armour: 0, aim: 68, defence: 0,
-    mobility: 7, sight: SIGHT, weapon: 'lance', grenades: 0, medkits: 0, abilities: [],
+    mobility: 7, sight: SIGHT, weapon: 'pilum', grenades: 0, medkits: 0, abilities: [],
   },
   warden: {
     faction: 'hollow', label: 'Warden', hp: 12, armour: 2, aim: 62, defence: 10,
-    mobility: 6, sight: SIGHT, weapon: 'tombCannon', grenades: 0, medkits: 0, abilities: ['suppress'],
+    mobility: 6, sight: SIGHT, weapon: 'crossbow', grenades: 0, medkits: 0, abilities: ['suppress'],
   },
 };
 

@@ -69,9 +69,9 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     ]),
   },
   // ---- The Hollow ----
-  claws: {
-    id: 'claws',
-    name: 'Grave Claws',
+  gladius: {
+    id: 'gladius',
+    name: 'Rusted Gladius',
     damage: [3, 5],
     critBase: 10,
     critDamage: 2,
@@ -79,9 +79,9 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     rangeMods: [0, 0],
     melee: true,
   },
-  lance: {
-    id: 'lance',
-    name: 'Bone Lance',
+  pilum: {
+    id: 'pilum',
+    name: 'Pilum',
     damage: [3, 5],
     critBase: 0,
     critDamage: 2,
@@ -92,9 +92,9 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
       [22, -10],
     ]),
   },
-  tombCannon: {
-    id: 'tombCannon',
-    name: 'Tomb Cannon',
+  crossbow: {
+    id: 'crossbow',
+    name: 'Siege Crossbow',
     damage: [4, 6],
     critBase: 0,
     critDamage: 2,

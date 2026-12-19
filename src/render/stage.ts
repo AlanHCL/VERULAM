@@ -16,15 +16,17 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import type { BufferGeometry } from 'three';
 import { grid } from '../core';
 import type { GameState, MapGrid, Vec2 } from '../core';
 import { CameraRig } from './camera';
 import { Clock } from './clock';
+import { GeoBuilder } from './geo';
 import { Overlay } from './overlay';
 import { groundY, LEVEL, TerrainView } from './terrain';
 import { UnitView } from './units';
 
-type FxMesh = Mesh<BoxGeometry | IcosahedronGeometry, MeshBasicMaterial>;
+type FxMesh = Mesh<BufferGeometry, MeshBasicMaterial>;
 
 export class Stage {
   readonly renderer: WebGLRenderer;
@@ -36,6 +38,8 @@ export class Stage {
   terrain!: TerrainView;
   overlay!: Overlay;
   units = new Map<string, UnitView>();
+  /** Set while the main menu hides the board, so phones don't waste battery drawing it. */
+  covered = false;
   private map!: MapGrid;
   private last = 0;
   private pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -101,7 +105,7 @@ export class Stage {
       this.overlay.update(time, this.rig.unitsFor(30));
       for (const v of this.units.values()) if (v.group.visible) v.update(time, step, labelScale);
       onFrame();
-      this.renderer.render(this.scene, this.rig.camera);
+      if (!this.covered) this.renderer.render(this.scene, this.rig.camera);
     });
   }
 
@@ -174,6 +178,31 @@ export class Stage {
     mesh.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), b.clone().sub(a).normalize());
     this.board.add(mesh);
     await this.clock.tween(60 + len * 12, (k) => mesh.position.lerpVectors(a, b, k));
+    this.removeFx(mesh);
+  }
+
+  /** A thrown spear (high arc, tips over in flight) or a crossbow bolt (fast and flat). */
+  async missile(from: string, to: string, miss: boolean, kind: 'pilum' | 'bolt'): Promise<void> {
+    const spear = kind === 'pilum';
+    const a = this.chest(from).add(new Vector3(0, spear ? 0.6 : 0.15, 0));
+    const b = this.chest(to);
+    const level = b.clone().sub(a).setY(0).normalize();
+    if (miss) b.add(new Vector3(0.4, -0.5, -0.25)).addScaledVector(level, 1.1);
+    const g = new GeoBuilder();
+    if (spear) g.box(0, 0, -0.25, 0.05, 0.05, 0.75, 0x8a6440).box(0, 0.01, 0.35, 0.03, 0.03, 0.5, 0x7d8482).box(0, -0.01, 0.64, 0.07, 0.07, 0.13, 0xd5dad4);
+    else g.box(0, 0, 0, 0.045, 0.045, 0.6, 0xe0c898).box(0, -0.01, 0.34, 0.07, 0.07, 0.12, 0x7dffd2).box(0, -0.03, -0.26, 0.11, 0.11, 0.12, 0x9c2f27);
+    const mesh = new Mesh(g.build(), new MeshBasicMaterial({ vertexColors: true }));
+    this.board.add(mesh);
+    const span = b.clone().sub(a);
+    const rise = spear ? 0.35 + span.length() * 0.11 : 0.12;
+    const forward = new Vector3(0, 0, 1);
+    const heading = new Vector3();
+    await this.clock.tween(spear ? 260 + span.length() * 26 : 70 + span.length() * 16, (k) => {
+      mesh.position.lerpVectors(a, b, k);
+      mesh.position.y += Math.sin(k * Math.PI) * rise;
+      heading.copy(span).setY(span.y + Math.cos(k * Math.PI) * Math.PI * rise).normalize();
+      mesh.quaternion.setFromUnitVectors(forward, heading);
+    });
     this.removeFx(mesh);
   }
 

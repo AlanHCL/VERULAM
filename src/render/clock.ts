@@ -8,6 +8,8 @@ interface Tween {
 
 export class Clock {
   speed = 1;
+  /** Freezes animation while a menu is open. Skipping still works. */
+  paused = false;
   private skipping = false;
   private tweens = new Set<Tween>();
 
@@ -34,6 +36,7 @@ export class Clock {
   }
 
   update(dt: number): void {
+    if (this.paused && dt !== Infinity) return;
     for (const tw of [...this.tweens]) {
       tw.t += dt * this.speed;
       const k = Math.min(1, tw.t / tw.dur);

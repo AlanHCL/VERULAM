@@ -17,11 +17,12 @@ import {
   validate,
 } from '../core';
 import type { AbilityId, Command, GameState, HitBreakdown, MapGrid, Unit, Vec2 } from '../core';
+import { Mixer } from '../audio/mixer';
 import { attachGestures } from '../input/gestures';
 import { newSkirmish } from '../missions/testGrid';
 import type { Stage } from '../render/stage';
 import { Hud } from '../ui/hud';
-import type { ActionButton, HudModel, Panel } from '../ui/hud';
+import type { ActionButton, Dialog, HudModel, Panel } from '../ui/hud';
 import type { IconName } from '../ui/icons';
 import { Director } from './director';
 import { loadGame, saveGame } from './save';
@@ -52,6 +53,8 @@ const HOW_TO = `<ul>
   <li>Drag to pan, pinch or scroll to zoom, twist or press Q/E to rotate.</li>
 </ul>`;
 
+const TAGLINE = 'The dead legion of Roman Verulamium has risen. Hold the line at St Albans.';
+
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
 export class Session {
@@ -65,22 +68,18 @@ export class Session {
   private abort = false;
   private running: Promise<void> = Promise.resolve();
   private inDialog = true;
+  private currentDialog: (() => Dialog) | null = null;
+  private mixer = new Mixer();
+  /** Has anything happened in this mission yet? */
+  private started = false;
 
   constructor(private stage: Stage, private map: MapGrid, hudRoot: HTMLElement) {
     this.hud = new Hud(hudRoot, (act, arg) => this.onAct(act, arg));
     const saved = loadGame(map.id);
     this.load(saved ?? newSkirmish(map, freshSeed()));
-    this.hud.dialog({
-      title: 'VERULAM',
-      lead: 'Hold the line at St Albans. Something has come up from under the Roman city, and the cordon is all that is left.',
-      body: HOW_TO,
-      buttons: saved
-        ? [
-            { act: 'resume', label: 'Continue mission', primary: true },
-            { act: 'restart', label: 'Start again' },
-          ]
-        : [{ act: 'resume', label: 'Start skirmish', primary: true }],
-    });
+    this.started = saved !== null;
+    if (this.mixer.enabled) this.titleScreen();
+    else this.mainMenu();
     attachGestures(stage.canvas, {
       tap: (x, y) => this.onTap(x, y),
       pan: (...a) => stage.rig.pan(...a),
@@ -110,7 +109,7 @@ export class Session {
   private load(s: GameState): void {
     this.state = s;
     this.stage.load(this.map, s);
-    this.director = new Director(this.stage, this.map, s, (t) => this.hud.announce(t), () => this.draw());
+    this.director = new Director(this.stage, this.map, s, (t) => this.hud.announce(t), () => this.draw(), this.mixer);
     this.mode = IDLE;
     this.selected = null;
     const squad = this.squad.filter((u) => u.life === 'ok');
@@ -121,8 +120,61 @@ export class Session {
     this.stage.rig.focus(inward(mid.x, this.map.width), inward(mid.y, this.map.height), true);
   }
 
+  /**
+   * First thing on screen. Browsers stay silent until they are tapped, so this asks for
+   * that tap, and the menu then opens with its music.
+   */
+  private titleScreen(): void {
+    this.openDialog(() => ({
+      front: true,
+      title: 'VERULAM',
+      lead: TAGLINE,
+      buttons: [{ act: 'mainMenu', label: 'Tap to begin', primary: true }],
+    }));
+  }
+
+  private mainMenu(): void {
+    const over = this.state.phase === 'ended';
+    const going = this.started && !over;
+    this.mixer.setTheme(true);
+    this.openDialog(() => ({
+      front: true,
+      title: 'VERULAM',
+      lead: TAGLINE,
+      buttons: [
+        { act: over ? 'restart' : 'resume', label: going ? 'Continue mission' : 'Start skirmish', primary: true },
+        ...(going ? [{ act: 'restart', label: 'Start again' }] : []),
+        { act: 'howTo', label: 'How to play' },
+        this.soundButton(),
+      ],
+    }));
+  }
+
+  private openDialog(make: () => Dialog): void {
+    this.inDialog = true;
+    this.currentDialog = make;
+    this.stage.clock.paused = true;
+    const dialog = make();
+    this.stage.covered = dialog.front === true;
+    this.hud.dialog(dialog);
+  }
+
+  private soundButton(): Dialog['buttons'][number] {
+    return { act: 'sound', label: this.mixer.enabled ? 'Sound: on' : 'Sound: off' };
+  }
+
+  /** Explains why something can't be done. */
+  private deny(text: string): void {
+    this.mixer.play('deny');
+    this.hud.announce(text);
+  }
+
   private resume(): void {
     this.inDialog = false;
+    this.currentDialog = null;
+    this.stage.clock.paused = false;
+    this.stage.covered = false;
+    this.mixer.setTheme(false);
     this.hud.dialog(null);
     this.draw();
     // The browser may have been closed during the Hollow's turn.
@@ -136,6 +188,7 @@ export class Session {
     this.abort = false;
     this.stage.clock.skip = false;
     this.load(newSkirmish(this.map, freshSeed()));
+    this.started = false;
     saveGame(this.state);
     this.resume();
   }
@@ -145,6 +198,7 @@ export class Session {
   private async step(cmd: Command): Promise<void> {
     const { state, events } = apply(this.map, this.state, cmd);
     this.state = state;
+    this.started = true;
     saveGame(state); // before animating, so closing the tab mid-animation loses nothing
     await this.director.play(events, state);
   }
@@ -153,10 +207,11 @@ export class Session {
     if (!this.interactive) return;
     const err = validate(this.map, this.state, cmd);
     if (err) {
-      this.hud.announce(err);
+      this.deny(err);
       return;
     }
     this.busy = true;
+    this.mixer.play('confirm');
     this.setMode(IDLE);
     this.running = (async () => {
       await this.step(cmd);
@@ -206,7 +261,10 @@ export class Session {
       lead: won
         ? `The checkpoint is clear after ${this.state.turn} turns. ${standing} of ${this.squad.length} still standing${lost ? `, ${lost} lost` : ''}.`
         : 'Nobody is left standing at the checkpoint. The Hollow move on into the city.',
-      buttons: [{ act: 'restart', label: 'Play again', primary: true }],
+      buttons: [
+        { act: 'restart', label: 'Play again', primary: true },
+        { act: 'mainMenu', label: 'Main menu' },
+      ],
     });
   }
 
@@ -215,6 +273,7 @@ export class Session {
   private select(id: string, centre = false): void {
     const u = this.state.units[id];
     if (!u || u.faction !== 'player' || u.life !== 'ok') return;
+    if (id !== this.selected) this.mixer.play('select');
     this.selected = id;
     if (centre) this.stage.rig.focus(u.pos.x + 0.5, u.pos.y + 0.5);
     else this.stage.rig.nudge(u.pos.x + 0.5, u.pos.y + 0.5);
@@ -239,6 +298,7 @@ export class Session {
   private setMode(m: Mode): void {
     this.mode = m;
     this.modeAt = performance.now();
+    if (m.k !== 'idle') this.mixer.play('preview');
     const { overlay, rig } = this.stage;
     const u = this.unit;
 
@@ -295,7 +355,7 @@ export class Session {
     const reach = computeReach(this.map, this.state, u);
     const path = pathTo(this.map, reach, p);
     if (!path || path.length < 2 || validate(this.map, this.state, { type: 'move', unitId: u.id, path })) {
-      if (!grid.samePos(p, u.pos)) this.hud.announce(path ? 'That tile is taken' : 'Out of reach');
+      if (!grid.samePos(p, u.pos)) this.deny(path ? 'That tile is taken' : 'Out of reach');
       this.setMode(IDLE);
       return;
     }
@@ -337,7 +397,7 @@ export class Session {
     if (!u) return;
     const targets = this.targetsOf(u, action);
     const i = want ? targets.indexOf(want) : 0;
-    if (!targets.length || i < 0) this.hud.announce(this.whyNot(u, action, want));
+    if (!targets.length || i < 0) this.deny(this.whyNot(u, action, want));
     else this.setMode({ k: 'target', action, targets, i });
   }
 
@@ -372,8 +432,8 @@ export class Session {
         this.startTargeting(id);
         return;
       case 'grenade':
-        if (!canAct(this.state, u)) this.hud.announce(`${u.name} has no actions left`);
-        else if (u.grenades <= 0) this.hud.announce('No grenades left');
+        if (!canAct(this.state, u)) this.deny(`${u.name} has no actions left`);
+        else if (u.grenades <= 0) this.deny('No grenades left');
         else this.setMode({ k: 'grenade', at: null });
         return;
     }
@@ -386,7 +446,7 @@ export class Session {
     };
     const [cmd, title, sub, confirm] = simple[id]!;
     const err = validate(this.map, this.state, cmd);
-    if (err) this.hud.announce(canAct(this.state, u) ? err : `${u.name} has no actions left`);
+    if (err) this.deny(canAct(this.state, u) ? err : `${u.name} has no actions left`);
     else this.setMode({ k: 'simple', id, cmd, title, sub, confirm });
   }
 
@@ -407,7 +467,7 @@ export class Session {
         return;
       }
       const err = validate(this.map, this.state, { type: 'grenade', unitId: this.selected!, target: at });
-      if (err) this.hud.announce(err);
+      if (err) this.deny(err);
       else this.setMode({ k: 'grenade', at });
       return;
     }
@@ -455,16 +515,34 @@ export class Session {
         void this.restart();
         return;
       case 'menu':
-        this.inDialog = true;
-        this.hud.dialog({
+        this.openDialog(() => ({
           title: 'Paused',
           lead: 'Your mission is saved after every action.',
           body: HOW_TO,
           buttons: [
             { act: 'resume', label: 'Back to the mission', primary: true },
             { act: 'restart', label: 'Restart skirmish' },
+            this.soundButton(),
+            { act: 'mainMenu', label: 'Main menu' },
           ],
-        });
+        }));
+        return;
+      case 'mainMenu':
+        this.mainMenu();
+        return;
+      case 'howTo':
+        this.openDialog(() => ({
+          front: true,
+          title: 'How to play',
+          lead: 'Your mission is saved after every action.',
+          body: HOW_TO,
+          buttons: [{ act: 'mainMenu', label: 'Back', primary: true }],
+        }));
+        return;
+      case 'sound':
+        this.mixer.toggle();
+        this.mixer.play('confirm');
+        if (this.currentDialog) this.hud.dialog(this.currentDialog(), 'sound');
         return;
       case 'speed':
         clock.speed = clock.speed >= 4 ? 1 : clock.speed * 2;
@@ -518,6 +596,11 @@ export class Session {
   private onKey(e: KeyboardEvent): void {
     if (e.ctrlKey || e.metaKey || e.altKey || this.inDialog) return;
     const key = e.key.toLowerCase();
+    if (key === 'm') {
+      this.mixer.toggle();
+      this.hud.announce(this.mixer.enabled ? 'Sound on' : 'Sound off');
+      return;
+    }
     if (key === 'q' || key === 'e') this.rotate(key === 'q' ? -1 : 1);
     else if (key === 'escape' && this.interactive) this.setMode(IDLE);
     else if (key === 'enter' && this.interactive && this.mode.k !== 'idle') this.confirm();

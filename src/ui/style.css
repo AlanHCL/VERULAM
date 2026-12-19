@@ -431,12 +431,129 @@ dd {
     grid-auto-flow: column;
   }
 }
+/* ---------- Main menu: title picture with the menu laid over it ---------- */
+.art {
+  position: absolute;
+  inset: 0;
+  display: none;
+  background: #10171a;
+}
+.art svg {
+  width: 100%;
+  height: 100%;
+}
+.front .art {
+  display: block;
+}
+.front .top,
+.front .side,
+.front .dock,
+.front .banner {
+  visibility: hidden;
+}
+.front .dialog {
+  background: linear-gradient(rgb(14 22 28 / 0.55), transparent 26%, transparent 52%, rgb(12 17 20 / 0.9) 82%);
+}
+.front .sheet {
+  margin: 0 auto;
+  width: min(420px, 100%);
+  min-height: 100%;
+  padding: 12px 6px 4px;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  align-content: start;
+  background: none;
+  border: 0;
+  text-align: center;
+}
+.front .sheet h1 {
+  font-size: clamp(44px, 14.5vw, 64px);
+  letter-spacing: 0.07em;
+  margin-right: -0.07em;
+  text-shadow: 0 2px 14px rgb(8 14 18 / 0.7);
+}
+.front .sheet .lead {
+  margin: 4px auto 0;
+  max-width: 21em;
+  color: var(--chalk);
+  text-shadow: 0 1px 8px rgb(8 14 18 / 0.9);
+}
+.front .sheet ul {
+  align-self: end;
+  margin: 0 0 12px;
+  padding: 16px 18px 16px 34px;
+  background: rgb(18 23 26 / 0.93);
+  text-align: left;
+}
+.front .sheet .buttons {
+  align-self: end;
+}
+.front .sheet:has(ul) h1 {
+  font-size: 34px;
+  letter-spacing: 0.03em;
+}
+.eyes {
+  animation: eyes 3.2s ease-in-out infinite;
+}
+@keyframes eyes {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Wide screens: menu down the left, picture on the right. */
+@media (min-aspect-ratio: 11/10) {
+  .front .dialog {
+    background: linear-gradient(90deg, rgb(12 17 20 / 0.88) 12%, rgb(12 17 20 / 0.55) 34%, transparent 52%);
+  }
+  .front .sheet {
+    margin: 0;
+    width: min(38vw, 400px);
+    padding: 0 0 0 clamp(0px, 3vw, 56px);
+    align-content: center;
+    grid-template-rows: auto;
+    gap: 4px;
+    box-sizing: content-box;
+    text-align: left;
+  }
+  .front .sheet h1 {
+    font-size: clamp(38px, 5.4vw, 76px);
+  }
+  .front .sheet .lead {
+    margin: 0 0 12px;
+  }
+  .front .sheet .buttons {
+    grid-auto-flow: row;
+  }
+}
+@media (min-aspect-ratio: 11/10) and (max-height: 500px) {
+  .front .sheet .lead {
+    font-size: 14px;
+    margin-bottom: 6px;
+  }
+  .front .sheet .buttons {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .front .sheet .buttons .confirm {
+    grid-column: 1 / -1;
+  }
+  .front .sheet ul {
+    padding: 8px 10px 8px 26px;
+    margin-bottom: 6px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+}
 @media (min-width: 900px) and (min-height: 501px) {
   .row {
     max-width: 620px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .eyes {
+    animation: none;
+  }
   .banner {
     transition: none;
   }
