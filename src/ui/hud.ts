@@ -54,10 +54,14 @@ export interface HudModel {
 export interface Dialog {
   /** Shown over the title picture: hides the rest of the interface. */
   front?: boolean;
+  /** Title in the largest size. */
+  hero?: boolean;
   title: string;
   lead: string;
   body?: string;
-  buttons: { act: string; label: string; primary?: boolean }[];
+  buttons: { act: string; arg?: string; label: string; primary?: boolean }[];
+  /** Small print under the buttons. */
+  foot?: string;
 }
 
 export class Hud {
@@ -187,10 +191,10 @@ export class Hud {
     this.put(
       this.parts.dialog,
       d
-        ? `<div class="sheet" role="dialog" aria-label="${d.title}"><h1>${d.title}</h1><p class="lead">${d.lead}</p>${d.body ?? ''}
+        ? `<div class="sheet ${d.hero ? 'hero' : ''}" role="dialog" aria-label="${d.title}"><h1>${d.title}</h1><p class="lead">${d.lead}</p>${d.body ?? ''}
           <div class="buttons">${d.buttons
-            .map((b) => `<button class="${b.primary ? 'confirm' : ''}" data-act="${b.act}">${b.label}</button>`)
-            .join('')}</div></div>`
+            .map((b) => `<button class="${b.primary ? 'confirm' : ''}" data-act="${b.act}" data-arg="${b.arg ?? ''}">${b.label}</button>`)
+            .join('')}</div>${d.foot ? `<p class="foot">${d.foot}</p>` : ''}</div>`
         : '',
     );
     if (d) this.parts.dialog.querySelector<HTMLElement>(focus ? `[data-act=${focus}]` : 'button.confirm')?.focus({ preventScroll: true });

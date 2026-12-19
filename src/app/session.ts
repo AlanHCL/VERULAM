@@ -19,13 +19,14 @@ import {
 import type { AbilityId, Command, GameState, HitBreakdown, MapGrid, Unit, Vec2 } from '../core';
 import { Mixer } from '../audio/mixer';
 import { attachGestures } from '../input/gestures';
-import { newSkirmish } from '../missions/testGrid';
+import { ATTRIBUTION, loadMission, MISSIONS, newGame } from '../missions/missions';
+import type { Mission } from '../missions/missions';
 import type { Stage } from '../render/stage';
 import { Hud } from '../ui/hud';
 import type { ActionButton, Dialog, HudModel, Panel } from '../ui/hud';
 import type { IconName } from '../ui/icons';
 import { Director } from './director';
-import { loadGame, saveGame } from './save';
+import { loadGame, savedMapId, saveGame } from './save';
 
 /** What the player is lining up. Nothing here has happened yet: it takes a confirm to commit. */
 type Mode =
@@ -53,11 +54,19 @@ const HOW_TO = `<ul>
   <li>Drag to pan, pinch or scroll to zoom, twist or press Q/E to rotate.</li>
 </ul>`;
 
+const CREDITS = `<ul>
+  <li>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, available under the Open Database Licence (ODbL). The mission maps made from it are under the same licence.</li>
+  <li>Streets and buildings are real but simplified. The story and everyone in it are made up.</li>
+  <li>Art, sound and music made for this game. 3D drawing by three.js (MIT licence).</li>
+</ul>`;
+
 const TAGLINE = 'The dead legion of Roman Verulamium has risen. Hold the line at St Albans.';
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
 export class Session {
+  /** Null until the first mission has been loaded. */
+  private mission: Mission | null = null;
   private state!: GameState;
   private director!: Director;
   private hud: Hud;
@@ -73,27 +82,23 @@ export class Session {
   /** Has anything happened in this mission yet? */
   private started = false;
 
-  constructor(private stage: Stage, private map: MapGrid, hudRoot: HTMLElement) {
+  constructor(private stage: Stage, hudRoot: HTMLElement) {
     this.hud = new Hud(hudRoot, (act, arg) => this.onAct(act, arg));
-    const saved = loadGame(map.id);
-    this.load(saved ?? newSkirmish(map, freshSeed()));
-    this.started = saved !== null;
-    if (this.mixer.enabled) this.titleScreen();
-    else this.mainMenu();
+    void this.boot();
     attachGestures(stage.canvas, {
       tap: (x, y) => this.onTap(x, y),
       pan: (...a) => stage.rig.pan(...a),
       zoom: (f) => stage.rig.zoom(f),
       rotate: (n) => this.rotate(n),
-      hover: (x, y) => stage.overlay.setHover(this.interactive ? stage.pickTile(x, y) : null),
-      hoverEnd: () => stage.overlay.setHover(null),
+      hover: (x, y) => stage.overlay?.setHover(this.interactive ? stage.pickTile(x, y) : null),
+      hoverEnd: () => stage.overlay?.setHover(null),
       cancel: () => this.setMode(IDLE),
     });
     window.addEventListener('keydown', (e) => this.onKey(e));
   }
 
   private get interactive(): boolean {
-    return !this.busy && !this.inDialog && this.state.phase === 'player';
+    return !!this.mission && !this.busy && !this.inDialog && this.state.phase === 'player';
   }
 
   private get unit(): Unit | null {
@@ -104,9 +109,38 @@ export class Session {
     return Object.values(this.state.units).filter((u) => u.faction === 'player');
   }
 
+  private get map(): MapGrid {
+    return this.mission!.map;
+  }
+
+  private get going(): boolean {
+    return !!this.mission && this.started && this.state.phase !== 'ended';
+  }
+
   // ---------- Lifecycle ----------
 
-  private load(s: GameState): void {
+  /** Picks up the saved mission, if there is one, then shows the title. */
+  private async boot(): Promise<void> {
+    const id = savedMapId();
+    if (id) {
+      this.openDialog(() => ({ front: true, hero: true, title: 'VERULAM', lead: 'Loading your mission…', buttons: [], foot: ATTRIBUTION }));
+      try {
+        const mission = await loadMission(id);
+        const saved = loadGame(mission.map.id);
+        if (saved) {
+          this.load(mission, saved);
+          this.started = true;
+        }
+      } catch (err) {
+        console.warn('Could not resume the saved mission', err);
+      }
+    }
+    if (this.mixer.enabled) this.titleScreen();
+    else this.mainMenu();
+  }
+
+  private load(mission: Mission, s: GameState): void {
+    this.mission = mission;
     this.state = s;
     this.stage.load(this.map, s);
     this.director = new Director(this.stage, this.map, s, (t) => this.hud.announce(t), () => this.draw(), this.mixer);
@@ -127,27 +161,69 @@ export class Session {
   private titleScreen(): void {
     this.openDialog(() => ({
       front: true,
+      hero: true,
       title: 'VERULAM',
       lead: TAGLINE,
       buttons: [{ act: 'mainMenu', label: 'Tap to begin', primary: true }],
+      foot: ATTRIBUTION,
     }));
   }
 
   private mainMenu(): void {
-    const over = this.state.phase === 'ended';
-    const going = this.started && !over;
     this.mixer.setTheme(true);
     this.openDialog(() => ({
       front: true,
+      hero: true,
       title: 'VERULAM',
       lead: TAGLINE,
       buttons: [
-        { act: over ? 'restart' : 'resume', label: going ? 'Continue mission' : 'Start skirmish', primary: true },
-        ...(going ? [{ act: 'restart', label: 'Start again' }] : []),
+        ...(this.going ? [{ act: 'resume', label: 'Continue mission', primary: true }] : []),
+        { act: 'missions', label: 'Missions', primary: !this.going },
         { act: 'howTo', label: 'How to play' },
         this.soundButton(),
+        { act: 'credits', label: 'Credits' },
       ],
     }));
+  }
+
+  private missionList(): void {
+    this.openDialog(() => ({
+      front: true,
+      title: 'Missions',
+      lead: this.going ? 'Starting a mission replaces the one in progress.' : 'Where will you make a stand?',
+      buttons: [
+        ...MISSIONS.map((m, k) => ({ act: 'brief', arg: m.id, label: m.name, primary: k === 0 })),
+        { act: 'mainMenu', label: 'Back' },
+      ],
+    }));
+  }
+
+  /** Loading screen, which turns into the briefing once the map has arrived. */
+  private async briefing(id: string): Promise<void> {
+    const name = MISSIONS.find((m) => m.id === id)?.name ?? id;
+    const back = { act: 'missions', label: 'Back' };
+    const loading = (): Dialog => ({ front: true, title: name, lead: 'Loading the map…', buttons: [back], foot: ATTRIBUTION });
+    this.openDialog(loading);
+    let next: () => Dialog;
+    try {
+      const m = await loadMission(id);
+      next = () => ({
+        front: true,
+        title: m.name,
+        lead: 'St Albans, 2031',
+        body: `<p class="brief">${m.brief}</p>`,
+        buttons: [{ act: 'deploy', arg: id, label: 'Deploy', primary: true }, back],
+        foot: ATTRIBUTION,
+      });
+    } catch {
+      next = () => ({
+        front: true,
+        title: name,
+        lead: 'The map could not be loaded. Check your connection, then try again.',
+        buttons: [{ act: 'brief', arg: id, label: 'Try again', primary: true }, back],
+      });
+    }
+    if (this.currentDialog === loading) this.openDialog(next); // unless they have gone back
   }
 
   private openDialog(make: () => Dialog): void {
@@ -181,13 +257,14 @@ export class Session {
     if (this.state.phase === 'enemy' && !this.busy) this.running = this.enemyTurn();
   }
 
-  private async restart(): Promise<void> {
+  /** Starts a mission from the beginning: by default the current one. */
+  private async restart(mission = this.mission!): Promise<void> {
     this.abort = true;
     this.stage.clock.skip = true;
     await this.running;
     this.abort = false;
     this.stage.clock.skip = false;
-    this.load(newSkirmish(this.map, freshSeed()));
+    this.load(mission, newGame(mission, freshSeed()));
     this.started = false;
     saveGame(this.state);
     this.resume();
@@ -257,10 +334,10 @@ export class Session {
     this.inDialog = true;
     this.draw();
     this.hud.dialog({
-      title: won ? 'Cordon held' : 'Cordon broken',
+      title: won ? 'Ground held' : 'Ground lost',
       lead: won
-        ? `The checkpoint is clear after ${this.state.turn} turns. ${standing} of ${this.squad.length} still standing${lost ? `, ${lost} lost` : ''}.`
-        : 'Nobody is left standing at the checkpoint. The Hollow move on into the city.',
+        ? `${this.mission!.win} It took ${this.state.turn} turns. ${standing} of ${this.squad.length} still standing${lost ? `, ${lost} lost` : ''}.`
+        : `Nobody is left standing. ${this.mission!.lose}`,
       buttons: [
         { act: 'restart', label: 'Play again', primary: true },
         { act: 'mainMenu', label: 'Main menu' },
@@ -521,7 +598,7 @@ export class Session {
           body: HOW_TO,
           buttons: [
             { act: 'resume', label: 'Back to the mission', primary: true },
-            { act: 'restart', label: 'Restart skirmish' },
+            { act: 'restart', label: 'Restart mission' },
             this.soundButton(),
             { act: 'mainMenu', label: 'Main menu' },
           ],
@@ -529,6 +606,24 @@ export class Session {
         return;
       case 'mainMenu':
         this.mainMenu();
+        return;
+      case 'missions':
+        this.missionList();
+        return;
+      case 'brief':
+        void this.briefing(arg);
+        return;
+      case 'deploy':
+        void loadMission(arg).then((m) => this.restart(m));
+        return;
+      case 'credits':
+        this.openDialog(() => ({
+          front: true,
+          title: 'Credits',
+          lead: 'VERULAM: Hold the Line at St Albans',
+          body: CREDITS,
+          buttons: [{ act: 'mainMenu', label: 'Back', primary: true }],
+        }));
         return;
       case 'howTo':
         this.openDialog(() => ({

@@ -1,0 +1,21 @@
+{
+  "id": "st-peters-street",
+  "name": "St Peter’s Street",
+  "brief": "Market day never finished. The Hollow hold the stalls and the steps of the old town hall. Come in from the north, clear the street and take it back.",
+  "win": "The market is ours again.",
+  "lose": "The Hollow keep the market, and the road north lies open to them.",
+  "centre": { "lat": 51.752468, "lon": -0.338682 },
+  "bearing": 29,
+  "width": 40,
+  "height": 44,
+  "seed": 2031,
+  "objective": { "kind": "eliminateAll" },
+  "player": [[19, 2], [21, 2], [23, 3], [25, 2]],
+  "pods": [
+    { "id": "p1", "at": [23, 16], "units": ["drudge", "lanceman"] },
+    { "id": "p2", "at": [15, 25], "units": ["lanceman", "drudge"] },
+    { "id": "p3", "at": [29, 32], "units": ["warden", "drudge"] }
+  ],
+  "props": { "stalls": 20, "cars": 7, "street": 30, "walls": 7 },
+  "landmarks": [{ "kind": "townHall", "name": "St Alban's Museum + Gallery" }]
+}

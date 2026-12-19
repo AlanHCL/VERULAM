@@ -15,12 +15,24 @@ export function saveGame(s: GameState): void {
   }
 }
 
-export function loadGame(missionId: string): GameState | null {
+function read(): GameState | null {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as GameState | null;
-    for (const u of Object.values(s?.units ?? {})) u.weapon = RENAMED[u.weapon] ?? u.weapon;
-    return s && s.version === 1 && s.missionId === missionId && s.phase !== 'ended' ? s : null;
+    return s && s.version === 1 && s.phase !== 'ended' ? s : null;
   } catch {
     return null;
   }
+}
+
+/** Map id of the mission in progress, if there is one. */
+export function savedMapId(): string | null {
+  return read()?.missionId ?? null;
+}
+
+/** The saved mission, as long as it was played on exactly this map. */
+export function loadGame(mapId: string): GameState | null {
+  const s = read();
+  if (s?.missionId !== mapId) return null;
+  for (const u of Object.values(s.units)) u.weapon = RENAMED[u.weapon] ?? u.weapon;
+  return s;
 }

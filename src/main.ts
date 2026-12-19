@@ -1,5 +1,4 @@
 import { Session } from './app/session';
-import { buildTestGrid } from './missions/testGrid';
 import { Stage } from './render/stage';
 import './ui/style.css';
 
@@ -7,7 +6,7 @@ const hud = document.getElementById('hud')!;
 
 try {
   const stage = new Stage(document.getElementById('view') as HTMLCanvasElement);
-  const session = new Session(stage, buildTestGrid(), hud);
+  const session = new Session(stage, hud);
   stage.start(() => {});
   if (import.meta.env.DEV) Object.assign(window, { verulam: { stage, session } });
 } catch (err) {

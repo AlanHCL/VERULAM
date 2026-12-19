@@ -467,9 +467,8 @@ dd {
   text-align: center;
 }
 .front .sheet h1 {
-  font-size: clamp(44px, 14.5vw, 64px);
-  letter-spacing: 0.07em;
-  margin-right: -0.07em;
+  font-size: 34px;
+  letter-spacing: 0.03em;
   text-shadow: 0 2px 14px rgb(8 14 18 / 0.7);
 }
 .front .sheet .lead {
@@ -478,19 +477,33 @@ dd {
   color: var(--chalk);
   text-shadow: 0 1px 8px rgb(8 14 18 / 0.9);
 }
-.front .sheet ul {
+.front .sheet ul,
+.front .sheet .brief {
   align-self: end;
   margin: 0 0 12px;
   padding: 16px 18px 16px 34px;
   background: rgb(18 23 26 / 0.93);
   text-align: left;
 }
+.front .sheet .brief {
+  padding: 14px 18px;
+}
 .front .sheet .buttons {
   align-self: end;
 }
-.front .sheet:has(ul) h1 {
-  font-size: 34px;
-  letter-spacing: 0.03em;
+.front .sheet.hero h1 {
+  font-size: clamp(44px, 14.5vw, 64px);
+  letter-spacing: 0.07em;
+  margin-right: -0.07em;
+}
+.front .sheet a {
+  color: var(--chalk);
+}
+.sheet .foot {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.35;
+  opacity: 0.85;
 }
 .eyes {
   animation: eyes 3.2s ease-in-out infinite;
@@ -516,7 +529,7 @@ dd {
     box-sizing: content-box;
     text-align: left;
   }
-  .front .sheet h1 {
+  .front .sheet.hero h1 {
     font-size: clamp(38px, 5.4vw, 76px);
   }
   .front .sheet .lead {
@@ -538,7 +551,8 @@ dd {
   .front .sheet .buttons .confirm {
     grid-column: 1 / -1;
   }
-  .front .sheet ul {
+  .front .sheet ul,
+  .front .sheet .brief {
     padding: 8px 10px 8px 26px;
     margin-bottom: 6px;
     font-size: 13px;

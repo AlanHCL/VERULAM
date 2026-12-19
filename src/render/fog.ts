@@ -82,6 +82,10 @@ export class Fog {
 
 /** Connected groups of building tiles. */
 export function buildingGroups(map: MapGrid): number[][] {
+  if (map.buildings) {
+    const { id, info } = map.buildings;
+    return info.map((_, b) => id.flatMap((v, i) => (v === b ? [i] : [])));
+  }
   const seen = new Set<number>();
   const out: number[][] = [];
   const solid = (i: number) => map.terrain.kind[i] === Tile.Impassable && map.blockHeight[i]! > 0;

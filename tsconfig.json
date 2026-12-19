@@ -14,7 +14,9 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "types": ["vite/client"],
+    "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src", "tests", "tools"]
+  "include": ["src", "tests"],
+  "exclude": ["tests/tools"]
 }

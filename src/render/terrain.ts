@@ -6,6 +6,7 @@ import { Cover, Tile } from '../core';
 import type { MapGrid, SurfaceKind, Terrain, Vec2 } from '../core';
 import { buildingGroups, Fog } from './fog';
 import { GeoBuilder, hash01, shade } from './geo';
+import { cathedralTower, clockTower, LANDMARK_WALL, townHallFront } from './landmarks';
 
 /** Height of one elevation level, in board units. */
 export const LEVEL = 0.8;
@@ -17,11 +18,15 @@ const SURFACE: Record<SurfaceKind, number> = {
   grass: 0x5d7348,
   water: 0x2f5566,
 };
+const FASCIAS = [0x2f5a4e, 0x7a2f2c, 0x2b3f5c, 0xc49a3c, 0x40363f, 0x5b7a6d]; // shop signs
 const WALLS = [0x9c5a42, 0xa89a82, 0x8b8d88, 0xb06a4a]; // brick, render, flint, red brick
 const ROOFS = [0x4c4a4d, 0x6e3f33, 0x554a42];
 
 /** Warm colours, so cars stand out from blue range tiles and grey roads. */
 const CAR_PAINT = [0x9a3f33, 0xc7a14a, 0xd8d0bd];
+
+/** Market stall awnings: stripe and goods. */
+const AWNINGS = [[0xb5412f, 0xd9792b], [0x2f6b58, 0xb23a48], [0x35557d, 0xd8b04a], [0xc08a2e, 0x6f8f3d]] as const;
 
 interface Building {
   mesh: Mesh;
@@ -89,7 +94,9 @@ export class TerrainView {
     const { map } = this;
     const set = new Set(tiles);
     const b = new GeoBuilder();
-    const wall = WALLS[k % WALLS.length]!;
+    const info = map.buildings?.info[k];
+    const mark = info?.landmark;
+    const wall = mark ? LANDMARK_WALL[mark] : WALLS[k % WALLS.length]!;
     const roof = ROOFS[k % ROOFS.length]!;
     const xs = tiles.map((i) => i % map.width);
     const ys = tiles.map((i) => Math.floor(i / map.width));
@@ -100,11 +107,16 @@ export class TerrainView {
     const storeys = Math.max(...tiles.map((i) => map.blockHeight[i]!));
     const h = storeys * STOREY;
 
-    for (const i of tiles) {
+    // The Clock Tower's model stands in for the whole building.
+    for (const i of mark === 'clockTower' ? [] : tiles) {
       const x = i % map.width;
       const y = Math.floor(i / map.width);
       const has = (nx: number, ny: number) =>
         nx >= 0 && ny >= 0 && nx < map.width && ny < map.height && set.has(ny * map.width + nx);
+      const heightAt = (nx: number, ny: number) =>
+        nx >= 0 && ny >= 0 && nx < map.width && ny < map.height && map.terrain.kind[ny * map.width + nx] === Tile.Impassable
+          ? map.blockHeight[ny * map.width + nx]!
+          : 0;
       // Each face runs from p to q with its outward normal n.
       const face = (px: number, py: number, qx: number, qy: number, nx: number, ny: number) => {
         b.quad([px, 0, py], [qx, 0, qy], [qx, h, qy], [px, h, py], wall);
@@ -114,8 +126,16 @@ export class TerrainView {
           up,
           py + (qy - py) * t + ny * e,
         ];
-        for (let s = 0; s < storeys; s++) {
+        for (let s = heightAt(x + nx, y + ny); s < storeys; s++) { // none on walls shared with a neighbour
           const base = s * STOREY;
+          if (s === 0 && info?.shop) {
+            const sign = FASCIAS[k % FASCIAS.length]!;
+            const door = hash01(x + nx, y + ny, 9 + k) > 0.7;
+            const pane = hash01(x, y, 4 + k) > 0.8 ? 0xd9b06a : 0x2c3840;
+            b.quad(lerp(door ? 0.25 : 0.06, door ? 0 : 0.14), lerp(door ? 0.75 : 0.94, door ? 0 : 0.14), lerp(door ? 0.75 : 0.94, 0.74), lerp(door ? 0.25 : 0.06, 0.74), door ? shade(sign, 0.7) : pane);
+            b.quad(lerp(0, 0.8), lerp(1, 0.8), lerp(1, 1.02), lerp(0, 1.02), sign);
+            continue;
+          }
           const lit = hash01(x + nx * 3, y + ny * 5, s + k) > 0.86;
           const glass = lit ? 0xe0b566 : 0x2c3840;
           const door = s === 0 && hash01(x + nx, y + ny, 9 + k) > 0.72;
@@ -130,10 +150,14 @@ export class TerrainView {
       if (!has(x - 1, y)) face(x, y, x, y + 1, -1, 0);
     }
 
+    const cx = info?.at?.[0] ?? (x0 + x1) / 2;
+    const cy = info?.at?.[1] ?? (y0 + y1) / 2;
     let top = h;
     const w = x1 - x0;
     const d = y1 - y0;
-    if (tiles.length === w * d && Math.min(w, d) >= 2) {
+    if (mark === 'clockTower') {
+      top = clockTower(b, cx, cy, Math.sqrt(tiles.length));
+    } else if (tiles.length === w * d && Math.min(w, d) >= 2) {
       // Plain rectangle: pitched roof with gable ends.
       const rise = Math.min(1.1, Math.min(w, d) * 0.3);
       top = h + rise;
@@ -152,16 +176,43 @@ export class TerrainView {
         b.tri([X0, h, Y1], [X1, h, Y1], [m, top, Y1], wall);
         b.tri([X1, h, Y0], [X0, h, Y0], [m, top, Y0], wall);
       }
-    } else {
-      for (const i of tiles) {
-        const x = i % map.width;
-        const y = Math.floor(i / map.width);
-        b.flat(x, y, x + 1, y + 1, h, roof);
-      }
+    } else top = h + this.hippedRoof(b, set, h, roof);
+
+    if (mark === 'cathedralTower') top = cathedralTower(b, cx, cy, 5.4, h);
+    if (mark === 'townHall') {
+      // The porch is the part that sticks out furthest north.
+      const porch = tiles.filter((i) => Math.floor(i / map.width) === y0).map((i) => i % map.width);
+      top = Math.max(top, townHallFront(b, Math.min(...porch), Math.max(...porch) + 1, y0, 1.2, h));
     }
     const mesh = new Mesh(this.keep(b.build()), this.fog.material);
     this.group.add(mesh);
     this.buildings.push({ mesh, tiles: set, height: top, cut: false });
+  }
+
+  /** Roof for an irregular footprint: a sloping edge round a flat top. Returns its height. */
+  private hippedRoof(b: GeoBuilder, set: Set<number>, h: number, color: number): number {
+    const { width: W, height: H } = this.map;
+    const RISE = 0.42;
+    // The board's edge cuts straight through buildings, so it doesn't count as a wall.
+    const has = (x: number, y: number) => x < 0 || y < 0 || x >= W || y >= H || set.has(y * W + x);
+    const at = (x: number, y: number): [number, number, number] => {
+      const inner = has(x - 1, y - 1) && has(x, y - 1) && has(x - 1, y) && has(x, y);
+      return [x, h + (inner ? RISE : 0), y];
+    };
+    for (const i of set) {
+      const x = i % W;
+      const y = Math.floor(i / W);
+      const [nw, sw, se, ne] = [at(x, y), at(x, y + 1), at(x + 1, y + 1), at(x + 1, y)];
+      // Split along the crease, so hips and valleys stay crisp.
+      if (Math.abs(nw[1] - se[1]) <= Math.abs(ne[1] - sw[1])) b.tri(nw, sw, se, color).tri(nw, se, ne, color);
+      else b.tri(nw, sw, ne, color).tri(sw, se, ne, color);
+      // Close the gable where the board's edge slices the roof open.
+      if (x === 0) b.quad([x, h, y], [x, h, y + 1], sw, nw, color);
+      if (x === W - 1) b.quad([x + 1, h, y + 1], [x + 1, h, y], ne, se, color);
+      if (y === 0) b.quad([x + 1, h, y], [x, h, y], nw, ne, color);
+      if (y === H - 1) b.quad([x, h, y + 1], [x + 1, h, y + 1], se, sw, color);
+    }
+    return RISE;
   }
 
   /** Rebuilds props and walls; called at start and whenever a grenade changes the terrain. */
@@ -182,13 +233,22 @@ export class TerrainView {
       const i = y * map.width + x;
       return x >= 0 && y >= 0 && x < map.width && y < map.height && orig.kind[i] === Tile.Prop && orig.propCover[i] === Cover.Half;
     };
+    const looks = new Map((map.props ?? []).map((p) => [p.y * map.width + p.x, p]));
     const paint = (x: number, y: number) => `car${Math.floor(hash01(x, y, 5) * CAR_PAINT.length)}`;
     for (let y = 0; y < map.height; y++) {
       for (let x = 0; x < map.width; x++) {
         const i = y * map.width + x;
         const gy = groundY(map, x, y);
         if (orig.kind[i] === Tile.Prop && t.kind[i] === Tile.Open) put('rubble', x + 0.5, y + 0.5, hash01(x, y) * 6, gy);
-        if (t.kind[i] === Tile.Prop) {
+        const look = looks.get(i);
+        if (t.kind[i] === Tile.Prop && look) {
+          // Both halves of a car or stall take their colour from the same tile.
+          const ax = look.turn === 2 ? x - 1 : x;
+          const ay = look.turn === 1 ? y - 1 : y;
+          const style =
+            look.style === 'car' ? paint(ax, ay) : look.style === 'stall' ? `stall${Math.floor(hash01(ax, ay, 6) * AWNINGS.length)}` : look.style;
+          put(style, x + 0.5, y + 0.5, (look.turn * Math.PI) / 2, gy);
+        } else if (t.kind[i] === Tile.Prop) {
           if (t.propCover[i] === Cover.Full) put('crates', x + 0.5, y + 0.5, 0, gy);
           else if (half(x + 1, y)) put(paint(x, y), x + 0.5, y + 0.5, 0, gy);
           else if (half(x - 1, y)) put(paint(x - 1, y), x + 0.5, y + 0.5, Math.PI, gy);
@@ -253,7 +313,7 @@ export class TerrainView {
 function propGeometry(style: string): BufferGeometry {
   const b = new GeoBuilder();
   const paint = CAR_PAINT[Number(style.slice(3))] ?? 0;
-  switch (style.startsWith('car') ? 'car' : style) {
+  switch (style.replace(/\d+$/, '')) {
     case 'car': // half a car, nose pointing to -x; two of these back to back make a whole one
       b.box(0.04, 0.14, 0, 0.92, 0.3, 0.8, paint)
         .box(0.2, 0.44, 0, 0.6, 0.26, 0.7, 0x27323a, { top: [0.8, 0.82] })
@@ -267,6 +327,40 @@ function propGeometry(style: string): BufferGeometry {
       b.box(0, 0, 0, 0.9, 0.66, 0.9, 0x7c6444)
         .box(-0.05, 0.66, 0.04, 0.72, 0.56, 0.7, 0x8f7650, { yaw: 0.2 })
         .box(0, 0.28, 0, 0.93, 0.08, 0.93, 0x4d3f2c);
+      break;
+    case 'stall': { // half a stall, its end at -x
+      const [stripe, goods] = AWNINGS[Number(style.slice(5))]!;
+      const cream = 0xe9dfc4;
+      b.box(0.06, 0, 0, 0.88, 0.5, 0.66, 0x7a5c3c)
+        .box(0.06, 0.5, 0, 0.92, 0.05, 0.74, 0x96754d)
+        .box(-0.14, 0.55, 0.14, 0.34, 0.12, 0.28, goods)
+        .box(0.26, 0.55, 0.14, 0.34, 0.1, 0.28, shade(goods, 0.75))
+        .box(0.06, 0.55, -0.18, 0.7, 0.14, 0.24, 0x6d8a45)
+        .box(-0.44, 0, 0.42, 0.06, 1.2, 0.06, 0x4b4a46)
+        .box(-0.44, 0, -0.42, 0.06, 1.2, 0.06, 0x4b4a46);
+      for (let k = 0; k < 4; k++) {
+        const x0 = -0.5 + k / 4;
+        const x1 = x0 + 0.25;
+        const c = k % 2 ? cream : stripe;
+        b.quad([x0, 1.18, 0.52], [x1, 1.18, 0.52], [x1, 1.52, 0], [x0, 1.52, 0], c)
+          .quad([x1, 1.18, -0.52], [x0, 1.18, -0.52], [x0, 1.52, 0], [x1, 1.52, 0], c)
+          .quad([x0, 1.05, 0.52], [x1, 1.05, 0.52], [x1, 1.18, 0.52], [x0, 1.18, 0.52], c)
+          .quad([x1, 1.05, -0.52], [x0, 1.05, -0.52], [x0, 1.18, -0.52], [x1, 1.18, -0.52], c);
+      }
+      b.tri([-0.5, 1.18, -0.52], [-0.5, 1.18, 0.52], [-0.5, 1.52, 0], cream);
+      break;
+    }
+    case 'barrier':
+      b.box(0, 0, 0, 0.94, 0.16, 0.4, 0xa8a59b)
+        .box(-0.31, 0.16, 0, 0.31, 0.42, 0.2, 0xb5412f)
+        .box(0, 0.16, 0, 0.31, 0.42, 0.2, 0xe9e2d0)
+        .box(0.31, 0.16, 0, 0.31, 0.42, 0.2, 0xb5412f);
+      break;
+    case 'tree':
+      b.box(0, 0, 0, 0.8, 0.08, 0.8, 0x6a5a44)
+        .box(0, 0.08, 0, 0.22, 1.2, 0.22, 0x5f4a35)
+        .box(0, 1.1, 0, 1, 0.5, 1, 0x587545, { top: 1.15 })
+        .box(0, 1.6, 0, 1.15, 0.7, 1.15, 0x638350, { top: 0.45, yaw: 0.3 });
       break;
     case 'bins':
       b.box(-0.22, 0, 0, 0.38, 0.6, 0.42, 0x3f5a45, { top: 1.12 })

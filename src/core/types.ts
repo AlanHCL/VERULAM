@@ -45,6 +45,27 @@ export interface PodSpawn {
   units: EnemyType[];
 }
 
+export type LandmarkKind = 'clockTower' | 'cathedralTower' | 'townHall';
+
+export interface BuildingInfo {
+  levels: number;
+  shop?: boolean;
+  landmark?: LandmarkKind;
+  /** Where the landmark model stands, in tiles, if not in the middle. */
+  at?: [x: number, y: number];
+}
+
+export interface PropLook {
+  x: number;
+  y: number;
+  /** Cars and stalls cover two tiles: each tile draws one half. */
+  style: 'car' | 'stall' | 'bins' | 'bench' | 'planter' | 'crates' | 'barrier' | 'tree';
+  /** Quarter turns anticlockwise seen from above. */
+  turn: number;
+  /** Full cover (tall) rather than half. */
+  full: boolean;
+}
+
 export interface MapGrid {
   id: string;
   name: string;
@@ -63,7 +84,10 @@ export interface MapGrid {
   zones: Record<string, Vec2[]>;
   /** Ground look per tile. Rendering only; no effect on the rules. */
   surface?: SurfaceKind[];
-  landmarks?: { kind: 'clockTower' | 'cathedralTower'; at: Vec2 }[];
+  /** Which building each tile belongs to (-1 = none), and how each one looks. Rendering only. */
+  buildings?: { id: number[]; info: BuildingInfo[] };
+  /** What stands on each Prop tile. Rendering only; the cover itself is in `terrain`. */
+  props?: PropLook[];
 }
 
 // ---------- Units ----------

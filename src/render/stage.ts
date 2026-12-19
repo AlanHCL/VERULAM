@@ -99,6 +99,7 @@ export class Stage {
       const step = Math.min(dt, 0.1);
       const time = ms / 1000;
       this.clock.update(step);
+      if (!this.rig) return; // nothing loaded yet
       this.rig.update(step);
       this.terrain.update(step);
       const labelScale = this.rig.unitsFor(78);
