@@ -25,6 +25,7 @@ body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
+  touch-action: pan-x pan-y;
   background: #161b1f;
   color: var(--chalk);
   font: 14px/1.3 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -62,7 +63,7 @@ button {
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: pan-x pan-y; /* a pinch that lands on a button must not zoom the page */
 }
 button:active {
   background: var(--flint-2);
@@ -162,11 +163,13 @@ button:disabled {
   bottom: 0;
   padding: 0 calc(var(--sr) + 6px) calc(var(--sb) + 6px) calc(var(--sl) + 6px);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   justify-items: center;
 }
 .row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   width: 100%;
   max-width: 560px;
@@ -175,6 +178,9 @@ button:disabled {
 .actions {
   display: flex;
   gap: 4px;
+}
+.actions {
+  flex-wrap: wrap; /* on the narrowest phones End turn gets a line of its own */
 }
 .card {
   flex: 1 1 0;
@@ -242,7 +248,7 @@ button:disabled {
 
 .act {
   position: relative;
-  flex: 1 1 0;
+  flex: 1 1 48px;
   min-width: 48px;
   height: 58px;
   padding: 0 1px;
@@ -394,8 +400,15 @@ dd {
 @media (max-height: 500px) {
   .row {
     max-width: none;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    display: flex;
+    flex-wrap: wrap; /* soldiers above actions when both will not fit side by side */
     align-items: end;
+  }
+  .cards {
+    flex: 1 1 230px;
+  }
+  .actions {
+    flex: 1.15 1 360px; /* seven 48px buttons and their gaps */
   }
   .card {
     height: 58px;
@@ -415,7 +428,7 @@ dd {
     grid-column: 2;
     grid-row: 1 / span 2;
     align-self: center;
-    grid-template-columns: auto minmax(130px, 1fr);
+    grid-template-columns: auto minmax(112px, 1fr);
   }
   .side {
     grid-auto-flow: column;
@@ -573,7 +586,7 @@ dd {
     transition: none;
   }
 }
-/* Seven 48px buttons have to fit on a 360px phone. */
+/* Seven 48px buttons fit on one line from 360px up. */
 @media (max-width: 380px) {
   .dock {
     padding-inline: calc(var(--sl) + 4px) calc(var(--sr) + 4px);
