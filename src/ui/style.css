@@ -630,6 +630,24 @@ dd {
 
 /* ---------- Minimised controls ---------- */
 @media (max-width: 899px), (max-height: 500px) {
+  /* A two-finger twist still turns the view. */
+  .mini .side {
+    display: none;
+  }
+  .mini .status {
+    padding: 3px 8px 4px 7px;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+  .mini .status b {
+    display: inline;
+    margin-right: 4px;
+    font-size: 13.5px;
+    line-height: 1;
+  }
+  .mini .status span {
+    font-size: 12px;
+  }
   .mini .row {
     display: flex;
     flex-wrap: nowrap;
