@@ -59,6 +59,7 @@ const HOW_TO = `<ul>
   <li>Blue range costs one action, yellow costs both. Shooting ends the soldier’s turn.</li>
   <li>Shields show cover at the destination: half-filled is half cover, solid is full.</li>
   <li>Drag to pan, pinch or scroll to zoom, twist or press Q/E to rotate.</li>
+  <li>On a small screen, the arrow above the buttons shrinks them. Tap an enemy to shoot.</li>
 </ul>`;
 
 const CREDITS = `<ul>

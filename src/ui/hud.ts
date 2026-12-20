@@ -77,6 +77,8 @@ export interface HudMirror {
   announce(text: string): void;
 }
 
+const MINI_KEY = 'verulam.controls';
+
 export class Hud {
   private mirror: HudMirror | null = null;
   private lastModel: HudModel | null = null;
@@ -86,6 +88,7 @@ export class Hud {
   private banner: HTMLElement;
   private bannerTimer = 0;
   private art: HTMLElement;
+  private fold: HTMLButtonElement;
 
   constructor(private root: HTMLElement, private dispatch: (act: string, arg: string) => void) {
     root.innerHTML = `
@@ -95,6 +98,7 @@ export class Hud {
       <div class="dock">
         <section class="panel"></section>
         <div class="row">
+          <button class="icon fold"></button>
           <section class="cards"></section>
           <section class="actions"></section>
         </div>
@@ -112,6 +116,23 @@ export class Hud {
     };
     this.banner = q('.banner');
     this.art = q('.art');
+    this.fold = q('.fold') as HTMLButtonElement;
+    let mini = false;
+    try {
+      mini = localStorage.getItem(MINI_KEY) === 'mini';
+    } catch {
+      // Storage blocked: start with the full controls.
+    }
+    this.setMini(mini);
+    this.fold.addEventListener('click', () => {
+      const next = !root.classList.contains('mini');
+      this.setMini(next);
+      try {
+        localStorage.setItem(MINI_KEY, next ? 'mini' : 'full');
+      } catch {
+        // The choice just will not be remembered.
+      }
+    });
     root.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (b) this.dispatch(b.dataset.act!, b.dataset.arg ?? '');
@@ -123,6 +144,14 @@ export class Hud {
     this.mirror = m;
     if (this.lastModel) m?.render(this.lastModel);
     m?.dialog(this.lastDialog);
+  }
+
+  /** Shrinks the controls on small screens to one slim row: soldiers and End turn. */
+  private setMini(on: boolean): void {
+    this.root.classList.toggle('mini', on);
+    this.fold.innerHTML = on ? ICONS.up : ICONS.down;
+    this.fold.setAttribute('aria-label', on ? 'Show all controls' : 'Minimise controls');
+    this.fold.setAttribute('aria-expanded', String(!on));
   }
 
   private put(el: HTMLElement, html: string): void {
@@ -180,7 +209,7 @@ export class Hud {
         )
         .join('') +
         `<button class="act end ${m.allDone && !disabled ? 'ready' : ''} ${disabled ? 'off' : ''}" data-act="endTurn"
-          aria-disabled="${disabled}">End<span>turn</span></button>`,
+          aria-disabled="${disabled}"><span>End</span> <span>turn</span></button>`,
     );
     const p = m.panel;
     this.parts.panel.classList.toggle('open', !!p);

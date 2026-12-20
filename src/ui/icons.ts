@@ -16,6 +16,8 @@ export const ICONS = {
   menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
   left: svg('<path d="M15 5l-7 7 7 7"/>'),
   right: svg('<path d="M9 5l7 7-7 7"/>'),
+  up: svg('<path d="M5 15l7-7 7 7"/>'),
+  down: svg('<path d="M5 9l7 7 7-7"/>'),
   turnLeft: svg('<path d="M4 9h10a5.500 5.500 0 0 1 0 11h-3"/><path d="M8 4.500L3.500 9 8 13.500"/>'),
   turnRight: svg('<path d="M20 9H10a5.500 5.500 0 0 0 0 11h3"/><path d="M16 4.500L20.500 9 16 13.500"/>'),
 } as const;
