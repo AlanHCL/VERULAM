@@ -1,46 +1,46 @@
 {
   "id": "hatfield-road-cemetery",
   "name": "Hatfield Road Cemetery",
-  "brief": "Something is digging among the graves off Hatfield Road, looking for more of its own. Go in among the stones and stop them before anything else gets up.",
+  "brief": "Something is digging among the graves off Hatfield Road, looking for more of its own. Come in by the gate, past the chapel, and stop them before anything else gets up.",
   "win": "The ground is still again.",
   "lose": "There are more of them among the stones than before.",
   "centre": {
-    "lat": 51.75155,
-    "lon": -0.31915
+    "lat": 51.751081,
+    "lon": -0.318747
   },
-  "bearing": 0,
-  "width": 44,
-  "height": 44,
+  "bearing": -14.5,
+  "width": 56,
+  "height": 48,
   "paths": true,
-  "ground": "grass",
+  "ground": "paving",
   "seed": 1885,
   "objective": {
     "kind": "eliminateAll"
   },
   "player": [
     [
-      14,
-      41
+      27,
+      2
     ],
     [
-      16,
-      41
+      28,
+      3
     ],
     [
-      12,
-      40
+      29,
+      3
     ],
     [
-      18,
-      42
+      27,
+      4
     ]
   ],
   "pods": [
     {
       "id": "p1",
       "at": [
-        10,
-        22
+        15,
+        17
       ],
       "units": [
         "drudge",
@@ -51,7 +51,7 @@
       "id": "p2",
       "at": [
         33,
-        26
+        19
       ],
       "units": [
         "lanceman"
@@ -60,8 +60,8 @@
     {
       "id": "p3",
       "at": [
-        20,
-        9
+        24,
+        32
       ],
       "units": [
         "drudge",
@@ -71,22 +71,48 @@
     {
       "id": "p4",
       "at": [
-        34,
-        10
+        42,
+        28
       ],
       "units": [
         "warden",
-        "lanceman"
+        "drudge"
       ]
     }
   ],
   "props": {
     "stalls": 0,
     "cars": 0,
-    "street": 6,
-    "walls": 2,
-    "trees": 14,
-    "hedges": 6,
-    "graves": 130
-  }
+    "street": 4,
+    "walls": 0,
+    "graves": 230,
+    "graveyardOnly": true
+  },
+  "scale": 5.5,
+  "blocks": [
+    {
+      "kind": "chapel",
+      "at": [
+        22,
+        8
+      ],
+      "size": [
+        3,
+        2
+      ],
+      "levels": 2
+    },
+    {
+      "kind": "memorial",
+      "at": [
+        23,
+        21
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "levels": 1
+    }
+  ]
 }

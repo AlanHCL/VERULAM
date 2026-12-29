@@ -15,6 +15,8 @@ export interface Frame {
   paths?: boolean;
   /** What unmapped ground is made of. Paving unless told otherwise. */
   ground?: SurfaceKind;
+  /** Metres to a tile. Raise it to fit a large site on one map; TILE_M unless told otherwise. */
+  scale?: number;
 }
 
 type Pt = [x: number, y: number];
@@ -29,12 +31,13 @@ export function project(f: Frame, p: LatLon): Pt {
   const e = (p.lon - f.centre.lon) * mPerLon(f.centre.lat);
   const n = (p.lat - f.centre.lat) * M_PER_LAT;
   const [c, s] = [Math.cos(f.bearing * rad), Math.sin(f.bearing * rad)];
-  return [(e * c - n * s) / TILE_M + f.width / 2, -(e * s + n * c) / TILE_M + f.height / 2];
+  const m = f.scale ?? TILE_M;
+  return [(e * c - n * s) / m + f.width / 2, -(e * s + n * c) / m + f.height / 2];
 }
 
 /** Area to download: a box round the grid's circumscribed circle. */
 export function bounds(f: Frame): Bounds {
-  const r = (Math.hypot(f.width, f.height) / 2) * TILE_M + 15;
+  const r = (Math.hypot(f.width, f.height) / 2) * (f.scale ?? TILE_M) + 15;
   const dLat = r / M_PER_LAT;
   const dLon = r / mPerLon(f.centre.lat);
   return { south: f.centre.lat - dLat, north: f.centre.lat + dLat, west: f.centre.lon - dLon, east: f.centre.lon + dLon };
@@ -117,6 +120,8 @@ export interface Raster {
   buildings: RasterBuilding[];
   /** Tiles on pedestrian squares and markets, where stalls can stand. */
   market: boolean[];
+  /** Tiles inside a mapped cemetery. */
+  graveyard: boolean[];
   /** Tile indices of mapped trees. */
   trees: number[];
   /** Mapped walls, fences and hedges along tile edges. */
@@ -140,6 +145,7 @@ export function rasterise(osm: OsmExtract, f: Frame): Raster {
     building: new Array<number>(n).fill(-1),
     buildings: [],
     market: new Array<boolean>(n).fill(false),
+    graveyard: new Array<boolean>(n).fill(false),
     trees: [],
     edges: [],
   };
@@ -161,6 +167,7 @@ export function rasterise(osm: OsmExtract, f: Frame): Raster {
       if (water) r.surface[i] = 'water';
       else if (square) r.market[i] = true;
       else if (!r.market[i]) r.surface[i] = 'grass';
+      if (t.landuse === 'cemetery') r.graveyard[i] = true;
       if (square && !water) r.surface[i] = 'paving';
     });
   }
@@ -171,7 +178,7 @@ export function rasterise(osm: OsmExtract, f: Frame): Raster {
     if (!w || !e.geometry) continue;
     const segs = line(f, e.geometry);
     each((x, y, i) => {
-      if (distanceTo(segs, x + 0.5, y + 0.5) > w / 2 / TILE_M) return;
+      if (distanceTo(segs, x + 0.5, y + 0.5) > (f.scale ? Math.max(0.6, w / 2 / f.scale) : w / 2 / TILE_M)) return; // never broken up when shrunk
       r.surface[i] = 'road';
       r.market[i] = false;
     });

@@ -29,6 +29,8 @@ export interface Recipe {
   props: PropCounts;
   paths?: boolean;
   ground?: SurfaceKind;
+  /** Metres to a tile, where a whole large site has to fit. */
+  scale?: number;
   /** Big things that are not on the real map: a train at a platform, the breach. */
   blocks?: { kind: LandmarkKind; at: [number, number]; size: [number, number]; levels: number }[];
   /** Buildings, by OpenStreetMap name, that get a hand-made model. */
@@ -118,7 +120,7 @@ export function buildMission(recipe: Recipe, osm: OsmExtract): MissionFile {
     ...(osm.osm3s?.timestamp_osm_base ? { mapDate: osm.osm3s.timestamp_osm_base.slice(0, 10) } : {}),
     centre: recipe.centre,
     bearing: recipe.bearing,
-    tileSize: TILE_M,
+    tileSize: recipe.scale ?? TILE_M,
     objective: recipe.objective,
     player: recipe.player,
     pods: recipe.pods,

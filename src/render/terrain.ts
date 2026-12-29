@@ -6,7 +6,7 @@ import { Cover, Tile } from '../core';
 import type { MapGrid, SurfaceKind, Terrain, Vec2 } from '../core';
 import { buildingGroups, Fog } from './fog';
 import { GeoBuilder, hash01, shade } from './geo';
-import { breach, cathedralTower, churchTower, clockTower, LANDMARK_WALL, townHallFront, train } from './landmarks';
+import { bellcote, breach, cathedralTower, churchTower, clockTower, LANDMARK_WALL, memorial, townHallFront, train } from './landmarks';
 
 /** Height of one elevation level, in board units. */
 export const LEVEL = 0.8;
@@ -113,7 +113,7 @@ export class TerrainView {
     const h = storeys * STOREY;
 
     // The Clock Tower's model stands in for the whole building.
-    const solid = mark === 'clockTower' || mark === 'train' || mark === 'breach';
+    const solid = mark === 'clockTower' || mark === 'train' || mark === 'breach' || mark === 'memorial';
     for (const i of solid ? [] : tiles) {
       const x = i % map.width;
       const y = Math.floor(i / map.width);
@@ -167,6 +167,8 @@ export class TerrainView {
       top = train(b, x0, y0, x1, y1);
     } else if (mark === 'breach') {
       top = breach(b, x0, y0, x1, y1);
+    } else if (mark === 'memorial') {
+      top = memorial(b, cx, cy);
     } else if (tiles.length === w * d && Math.min(w, d) >= 2) {
       // Plain rectangle: pitched roof with gable ends.
       const rise = Math.min(1.1, Math.min(w, d) * 0.3);
@@ -189,6 +191,7 @@ export class TerrainView {
     } else top = h + this.hippedRoof(b, set, h, roof);
 
     if (mark === 'cathedralTower') top = cathedralTower(b, cx, cy, 5.4, h);
+    if (mark === 'chapel') top = bellcote(b, x0 + 0.4, (y0 + y1) / 2, top);
     if (mark === 'churchTower') top = churchTower(b, cx, cy, 4.4, h);
     if (mark === 'townHall') {
       // The porch is the part that sticks out furthest north.

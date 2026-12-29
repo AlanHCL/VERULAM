@@ -47,7 +47,7 @@ export interface PodSpawn {
   wakes?: number;
 }
 
-export type LandmarkKind = 'clockTower' | 'cathedralTower' | 'townHall' | 'train' | 'breach' | 'churchTower';
+export type LandmarkKind = 'clockTower' | 'cathedralTower' | 'townHall' | 'train' | 'breach' | 'churchTower' | 'chapel' | 'memorial';
 
 export interface BuildingInfo {
   levels: number;

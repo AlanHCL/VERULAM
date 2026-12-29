@@ -84,6 +84,25 @@ export function churchTower(b: GeoBuilder, cx: number, cz: number, size: number,
   return h + 2.1;
 }
 
+/** The cemetery chapel's bellcote, on the ridge at one end of a roof that peaks at `ridge`. */
+export function bellcote(b: GeoBuilder, cx: number, cz: number, ridge: number): number {
+  b.box(cx, ridge - 0.25, cz, 0.42, 0.55, 0.3, STONE)
+    .box(cx - 0.16, ridge + 0.3, cz, 0.1, 0.5, 0.3, STONE)
+    .box(cx + 0.16, ridge + 0.3, cz, 0.1, 0.5, 0.3, STONE)
+    .box(cx, ridge + 0.8, cz, 0.52, 0.34, 0.36, LEAD, { top: 0.05 });
+  return ridge + 1.14;
+}
+
+/** A stone cross on steps. Returns its height. */
+export function memorial(b: GeoBuilder, cx: number, cz: number): number {
+  b.box(cx, 0, cz, 0.96, 0.16, 0.96, 0x8d8a80)
+    .box(cx, 0.16, cz, 0.66, 0.18, 0.66, STONE)
+    .box(cx, 0.34, cz, 0.4, 0.3, 0.4, STONE)
+    .box(cx, 0.64, cz, 0.18, 1.5, 0.18, 0xe4dcc6)
+    .box(cx, 1.62, cz, 0.72, 0.17, 0.17, 0xe4dcc6);
+  return 2.14;
+}
+
 /** Columns and pediment on the old town hall's front, which faces north between x0 and x1. */
 export function townHallFront(b: GeoBuilder, x0: number, x1: number, z: number, depth: number, h: number): number {
   const cx = (x0 + x1) / 2;
@@ -153,4 +172,4 @@ export function breach(b: GeoBuilder, x0: number, z0: number, x1: number, z1: nu
   return 2.3;
 }
 
-export const LANDMARK_WALL = { clockTower: FLINT, cathedralTower: 0xb08468, townHall: STUCCO, train: 0x2f4a5c, breach: 0x4a4640, churchTower: 0x9b998f };
+export const LANDMARK_WALL = { clockTower: FLINT, cathedralTower: 0xb08468, townHall: STUCCO, train: 0x2f4a5c, breach: 0x4a4640, churchTower: 0x9b998f, chapel: 0x9a8b74, memorial: STONE };
