@@ -5,42 +5,42 @@
   "win": "The fields are clear, and their ranks are broken.",
   "lose": "The Hollow march off the fields towards the town.",
   "centre": {
-    "lat": 51.75497,
-    "lon": -0.34475
+    "lat": 51.755601,
+    "lon": -0.346059
   },
   "bearing": 0,
-  "width": 44,
-  "height": 44,
+  "width": 56,
+  "height": 42,
   "paths": true,
-  "ground": "grass",
+  "ground": "paving",
   "seed": 58,
   "objective": {
     "kind": "eliminateAll"
   },
   "player": [
     [
-      3,
-      29
+      13,
+      11
     ],
     [
-      2,
-      27
+      14,
+      10
     ],
     [
-      5,
-      31
+      13,
+      13
     ],
     [
-      3,
-      33
+      12,
+      12
     ]
   ],
   "pods": [
     {
       "id": "p1",
       "at": [
-        12,
-        10
+        29,
+        9
       ],
       "units": [
         "drudge",
@@ -50,8 +50,8 @@
     {
       "id": "p2",
       "at": [
-        28,
-        8
+        27,
+        19
       ],
       "units": [
         "lanceman"
@@ -60,8 +60,8 @@
     {
       "id": "p3",
       "at": [
-        28,
-        22
+        41,
+        13
       ],
       "units": [
         "drudge",
@@ -71,21 +71,22 @@
     {
       "id": "p4",
       "at": [
-        33,
-        32
+        38,
+        25
       ],
       "units": [
-        "warden",
+        "lanceman",
         "drudge"
       ]
     }
   ],
   "props": {
     "stalls": 0,
-    "cars": 3,
-    "street": 12,
-    "walls": 6,
-    "trees": 16,
-    "hedges": 16
-  }
+    "cars": 6,
+    "street": 8,
+    "walls": 2,
+    "trees": 10,
+    "hedges": 10
+  },
+  "scale": 5
 }
