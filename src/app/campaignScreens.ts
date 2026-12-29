@@ -12,20 +12,22 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const role = (s: Pick<Soldier, 'archetype'>) => ARCHETYPES[s.archetype].label;
 const waiting = (c: Campaign) => c.squad.filter((s) => promotion(s));
 
-export function campaignScreen(c: Campaign, going: string | null): Dialog {
+export function campaignScreen(c: Campaign, going: string | null, explorer = false): Dialog {
   const held = DISTRICTS.filter((d) => c.held[d.id] !== undefined).length;
   const done = cityHeld(c);
   const n = waiting(c).length;
   const lead = done
     ? 'The whole city is yours.'
-    : held === 0
+    : explorer
+      ? `Explorer mode: go to any district. ${held} of ${DISTRICTS.length} held.`
+      : held === 0
       ? 'The Hollow hold the city. Start with the market.'
       : `${held} of ${DISTRICTS.length} districts held. Choose where to go next.`;
   return {
     front: true,
     title: 'St Albans, 2031',
     lead,
-    map: mapNodes(c),
+    map: mapNodes(c, explorer),
     buttons: [
       ...(going ? [{ act: 'resume', label: `Continue: ${going}`, primary: true }] : []),
       ...(done ? [{ act: 'ending', label: 'How it ended', primary: true }] : []),

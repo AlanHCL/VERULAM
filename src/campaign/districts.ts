@@ -22,9 +22,10 @@ export const DISTRICTS: District[] = [
 
 export type DistrictState = 'held' | 'open' | 'locked';
 
-export function districtState(c: Campaign, d: District): DistrictState {
+/** `explorer` opens every district, whatever has been taken. */
+export function districtState(c: Campaign, d: District, explorer = false): DistrictState {
   if (c.held[d.id] !== undefined) return 'held';
-  return d.needs.every((n) => c.held[n] !== undefined) ? 'open' : 'locked';
+  return explorer || d.needs.every((n) => c.held[n] !== undefined) ? 'open' : 'locked';
 }
 
 export const isDistrict = (id: string): boolean => DISTRICTS.some((d) => d.id === id);

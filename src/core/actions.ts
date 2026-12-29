@@ -9,7 +9,7 @@ import { checkObjectives } from './objectives';
 import { moveAllowance, pathCost } from './pathfinding';
 import { activatePod, alertPod, breakConcealment, spottedPods } from './pods';
 import { endPhase } from './turn';
-import { canAct, hasStatus, unitList } from './units';
+import { canAct, hasStatus, unitList, hasMedkit, unlimitedMedkits } from './units';
 import { randInt } from './rng';
 import { updateExplored, visibleTiles } from './visibility';
 import { Cover, Tile } from './types';
@@ -67,7 +67,7 @@ export function validate(map: MapGrid, s: GameState, cmd: Command): string | nul
       return null;
     }
     case 'heal': {
-      if (u.medkits <= 0) return 'No medkits';
+      if (!hasMedkit(s, u)) return 'No medkits';
       const t = s.units[cmd.targetId];
       if (!t || t.faction !== u.faction) return 'Invalid target';
       if (chebyshev(u.pos, t.pos) > 1) return 'Target not adjacent';
@@ -91,7 +91,7 @@ export function validate(map: MapGrid, s: GameState, cmd: Command): string | nul
           return targetError(map, s, u, t);
         }
         case 'revive': {
-          if (u.medkits <= 0) return 'No medkits';
+          if (!hasMedkit(s, u)) return 'No medkits';
           const t = cmd.targetId ? s.units[cmd.targetId] : undefined;
           if (!t || t.faction !== u.faction || t.life !== 'downed') return 'Needs a downed ally';
           if (chebyshev(u.pos, t.pos) > 1) return 'Target not adjacent';
@@ -160,7 +160,7 @@ export function apply(map: MapGrid, state: GameState, cmd: Command): ApplyResult
         break;
       case 'heal': {
         const t = s.units[cmd.targetId]!;
-        u.medkits -= 1;
+        if (!unlimitedMedkits(s, u)) u.medkits -= 1;
         u.ap -= 1;
         if (t.life === 'downed') {
           t.bleedOut = null;
@@ -200,7 +200,7 @@ export function apply(map: MapGrid, state: GameState, cmd: Command): ApplyResult
           }
           case 'revive': {
             const t = s.units[cmd.targetId!]!;
-            u.medkits -= 1;
+            if (!unlimitedMedkits(s, u)) u.medkits -= 1;
             u.ap -= 1;
             t.life = 'ok';
             t.bleedOut = null;

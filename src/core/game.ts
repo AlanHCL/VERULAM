@@ -48,6 +48,23 @@ export function createGame(map: MapGrid, setup: GameSetup): GameState {
   return s;
 }
 
+/**
+ * Turns easy mode on or off, at the start of a mission or part way through. Everybody's
+ * health doubles, or halves again, keeping the same share of it.
+ */
+export function withEasy(state: GameState, easy: boolean): GameState {
+  if ((state.easy === true) === easy) return state;
+  const s = structuredClone(state);
+  const scale = (n: number) => (easy ? n * 2 : Math.ceil(n / 2));
+  for (const u of Object.values(s.units)) {
+    u.maxHp = scale(u.maxHp);
+    u.hp = scale(u.hp);
+  }
+  if (easy) s.easy = true;
+  else delete s.easy;
+  return s;
+}
+
 export interface SquadMember {
   id: string;
   archetype: PlayerClass;

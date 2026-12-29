@@ -29,12 +29,12 @@ export interface MapNode {
   nudge: [number, number];
 }
 
-export function mapNodes(c: Campaign): MapNode[] {
+export function mapNodes(c: Campaign, explorer = false): MapNode[] {
   const { box } = city;
   return DISTRICTS.map((d) => ({
     id: d.id,
     name: d.name,
-    state: districtState(c, d),
+    state: districtState(c, d, explorer),
     x: (d.lon - box.west) / (box.east - box.west),
     y: (box.north - d.lat) / (box.north - box.south),
     nudge: d.nudge,

@@ -49,6 +49,15 @@ export function createUnit(
   };
 }
 
+/** Medkits are only counted outside easy mode. */
+export function hasMedkit(s: GameState, u: Unit): boolean {
+  return u.medkits > 0 || unlimitedMedkits(s, u);
+}
+
+export function unlimitedMedkits(s: GameState, u: Unit): boolean {
+  return s.easy === true && u.archetype === 'medic';
+}
+
 export function otherFaction(f: Faction): Faction {
   return f === 'player' ? 'hollow' : 'player';
 }

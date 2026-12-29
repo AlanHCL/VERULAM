@@ -10,12 +10,15 @@ import {
   getWeapon,
   GRENADE,
   grid,
+  hasMedkit,
   hitChance,
   inZone,
   moveTargets,
   pathTo,
   targetsFor,
+  unlimitedMedkits,
   validate,
+  withEasy,
 } from '../core';
 import type { AbilityId, Command, GameState, HitBreakdown, MapGrid, Unit, Vec2 } from '../core';
 import { Mixer } from '../audio/mixer';
@@ -33,6 +36,7 @@ import { promote, settle, newCampaign, squadFor } from '../campaign/campaign';
 import type { Debrief } from '../campaign/campaign';
 import { isDistrict } from '../campaign/districts';
 import { canInstall, install, watchInstall } from './install';
+import { loadOptions, saveOptions } from './options';
 import { dropGame, loadCampaign, loadGame, savedMapId, saveCampaign, saveGame } from './save';
 
 /** What the player is lining up. Nothing here has happened yet: it takes a confirm to commit. */
@@ -70,6 +74,11 @@ const CREDITS = `<ul>
 
 const TAGLINE = 'The dead legion of Roman Verulamium has risen. Hold the line at St Albans.';
 
+const OPTIONS_HELP = `<ul>
+  <li><b>Easy mode</b>: everyone has double health, the Hollow too, and the medic never runs out of medkits. The practice skirmish is always easy.</li>
+  <li><b>Explorer mode</b>: go to any district on the city map without taking the ones before it.</li>
+</ul>`;
+
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
 export class Session {
@@ -86,11 +95,13 @@ export class Session {
   private running: Promise<void> = Promise.resolve();
   private inDialog = true;
   private currentDialog: (() => Dialog) | null = null;
+  private optionsBack: (() => Dialog) | null = null;
   private mixer = new Mixer();
   /** How this device can show table mode, if at all. */
   private tableKind: TableKind | null = null;
   private table: TableMode | null = null;
   private campaign = loadCampaign();
+  private options = loadOptions();
   /** What the mission just won did for the squad. */
   private debrief: Debrief | null = null;
   /** Has anything happened in this mission yet? */
@@ -199,7 +210,12 @@ export class Session {
     else this.mainMenu();
   }
 
-  private load(mission: Mission, s: GameState): void {
+  private easyIn(mission: Mission): boolean {
+    return this.options.easy || mission.easy === true;
+  }
+
+  private load(mission: Mission, saved: GameState): void {
+    const s = withEasy(saved, this.easyIn(mission));
     this.mission = mission;
     this.state = s;
     this.stage.load(this.map, s);
@@ -244,7 +260,7 @@ export class Session {
         ...this.tableButton(),
         ...(canInstall() ? [{ act: 'install', label: 'Install app' }] : []),
         { act: 'howTo', label: 'How to play' },
-        this.soundButton(),
+        { act: 'options', label: 'Options' },
         { act: 'credits', label: 'Credits' },
       ],
     }));
@@ -252,7 +268,7 @@ export class Session {
 
   private campaignMap(): void {
     this.mixer.setTheme(true);
-    this.openDialog(() => campaignScreen(this.campaign, this.going ? this.mission!.name : null));
+    this.openDialog(() => campaignScreen(this.campaign, this.going ? this.mission!.name : null, this.options.explorer));
   }
 
   /** Loading screen, which turns into the briefing once the map has arrived. */
@@ -292,8 +308,42 @@ export class Session {
     this.hud.dialog(dialog);
   }
 
-  private soundButton(): Dialog['buttons'][number] {
-    return { act: 'sound', label: this.mixer.enabled ? 'Sound: on' : 'Sound: off' };
+  /** Reached from the main menu and the pause menu; Back returns to whichever it was. */
+  private optionsScreen(): void {
+    const from = this.currentDialog!;
+    this.optionsBack = from;
+    const onOff = (act: string, name: string, on: boolean) => ({ act, label: `${name}: ${on ? 'on' : 'off'}` });
+    this.openDialog(() => ({
+      front: from().front === true,
+      title: 'Options',
+      lead: 'Your choices are remembered.',
+      body: OPTIONS_HELP,
+      buttons: [
+        onOff('sound', 'Sound', this.mixer.enabled),
+        onOff('easy', 'Easy mode', this.options.easy),
+        onOff('explorer', 'Explorer mode', this.options.explorer),
+        { act: 'optionsBack', label: 'Back' },
+      ],
+    }));
+  }
+
+  /** Redraws the Options page after a choice, leaving the focus on the button pressed. */
+  private chosen(act: string): void {
+    this.mixer.play('confirm');
+    if (this.currentDialog) this.hud.dialog(this.currentDialog(), act);
+  }
+
+  /** Easy mode takes effect at once, including on a mission already under way. */
+  private toggleEasy(): void {
+    this.options.easy = !this.options.easy;
+    saveOptions(this.options);
+    if (this.mission && this.state.phase !== 'ended') {
+      this.state = withEasy(this.state, this.easyIn(this.mission));
+      this.director.shown = structuredClone(this.state);
+      saveGame(this.state);
+      this.draw();
+    }
+    this.chosen('easy');
   }
 
   /** Explains why something can't be done. */
@@ -557,7 +607,7 @@ export class Session {
       if (u.cooldowns.suppress) return 'Suppress is ready next turn';
       return u.ammo < 2 ? 'Needs 2 ammo: reload first' : 'No targets in sight';
     }
-    if (u.medkits <= 0) return 'No medkits left';
+    if (!hasMedkit(this.state, u)) return 'No medkits left';
     return action === 'heal' ? 'Stand next to a wounded soldier' : 'Stand next to a downed soldier';
   }
 
@@ -672,7 +722,7 @@ export class Session {
             { act: 'resume', label: 'Back to the mission', primary: true },
             ...this.tableButton(),
             { act: 'restart', label: 'Restart mission' },
-            this.soundButton(),
+            { act: 'options', label: 'Options' },
             { act: 'mainMenu', label: 'Main menu' },
           ],
         }));
@@ -756,10 +806,23 @@ export class Session {
           buttons: [{ act: 'mainMenu', label: 'Back', primary: true }],
         }));
         return;
+      case 'options':
+        this.optionsScreen();
+        return;
+      case 'optionsBack':
+        if (this.optionsBack) this.openDialog(this.optionsBack);
+        return;
       case 'sound':
         this.mixer.toggle();
-        this.mixer.play('confirm');
-        if (this.currentDialog) this.hud.dialog(this.currentDialog(), 'sound');
+        this.chosen('sound');
+        return;
+      case 'easy':
+        this.toggleEasy();
+        return;
+      case 'explorer':
+        this.options.explorer = !this.options.explorer;
+        saveOptions(this.options);
+        this.chosen('explorer');
         return;
       case 'speed':
         clock.speed = clock.speed >= 4 ? 1 : clock.speed * 2;
@@ -906,7 +969,7 @@ export class Session {
       out.push({ id: 'grenade', label: 'Grenade', icon: 'grenade', enabled: canAct(this.state, u) && u.grenades > 0, active: false, badge: `${u.grenades}` });
     }
     if (ARCHETYPES[u.archetype].medkits > 0) {
-      out.push({ id: 'heal', label: 'Heal', icon: 'heal', enabled: has('heal'), active: false, badge: `${u.medkits}` });
+      out.push({ id: 'heal', label: 'Heal', icon: 'heal', enabled: has('heal'), active: false, badge: unlimitedMedkits(this.state, u) ? '∞' : `${u.medkits}` });
     }
     for (const a of u.abilities) {
       const enabled = a === 'suppress' || a === 'revive' ? has(a) : ok({ type: 'ability', unitId: u.id, ability: a });

@@ -188,6 +188,8 @@ export interface GameState {
   units: Record<string, Unit>;
   pods: Record<string, Pod>;
   squadConcealed: boolean;
+  /** Easy mode: everybody has double health and the medic never runs out of medkits. */
+  easy?: boolean;
   objective: Objective;
   outcome?: 'victory' | 'defeat';
   terrain: Terrain;

@@ -3,9 +3,9 @@ export const VERSION = '0.1.0';
 
 export * from './types';
 export { apply, validate, isLegal, RuleError, HEAL_AMOUNT, SUPPRESS_AMMO } from './actions';
-export { createGame, setupMission } from './game';
+export { createGame, setupMission, withEasy } from './game';
 export type { GameSetup, SquadMember } from './game';
-export { createUnit, unitList, activeUnits, unitAt, canAct, hasStatus, isDormant } from './units';
+export { createUnit, unitList, activeUnits, unitAt, canAct, hasStatus, isDormant, hasMedkit, unlimitedMedkits } from './units';
 export type { UnitMods } from './units';
 export { parseAscii } from './ascii';
 export type { AsciiOptions, AsciiEdge } from './ascii';

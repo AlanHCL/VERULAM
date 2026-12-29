@@ -17,6 +17,8 @@ export interface Mission {
   lose: string;
   map: MapGrid;
   objective: Objective;
+  /** Played in easy mode even when the option is off. */
+  easy?: boolean;
 }
 
 interface Entry {
@@ -44,7 +46,8 @@ export const MISSIONS: Entry[] = [
     load: async () => ({
       id: 'test-cordon',
       name: 'Practice skirmish',
-      brief: 'A small checkpoint on the cordon, good for learning the ropes. Clear out the Hollow.',
+      brief: 'A small checkpoint on the cordon, good for learning the ropes. Clear out the Hollow. Easy mode is always on here.',
+      easy: true,
       win: 'The checkpoint is clear.',
       lose: 'The Hollow move on into the city.',
       map: buildTestGrid(),
