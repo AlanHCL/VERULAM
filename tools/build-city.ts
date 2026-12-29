@@ -9,7 +9,7 @@ import type { LatLon, OsmElement, OsmExtract } from './lib/osm.ts';
 
 const here = import.meta.dirname;
 const CACHE = join(here, 'cache', 'city.osm.json');
-const BOX = { south: 51.7443, north: 51.7587, west: -0.357, east: -0.3232 };
+const BOX = { south: 51.7345, north: 51.759, west: -0.3576, east: -0.312 };
 const WIDTH = 1000;
 
 const perLat = 111_260;

@@ -1,0 +1,91 @@
+{
+  "id": "victoria-playing-fields",
+  "name": "Victoria Playing Fields",
+  "brief": "The Hollow are drilling on the playing fields, in ranks, the way they did two thousand years ago. Break them up before they march on the town.",
+  "win": "The fields are clear, and their ranks are broken.",
+  "lose": "The Hollow march off the fields towards the town.",
+  "centre": {
+    "lat": 51.75497,
+    "lon": -0.34475
+  },
+  "bearing": 0,
+  "width": 44,
+  "height": 44,
+  "paths": true,
+  "ground": "grass",
+  "seed": 58,
+  "objective": {
+    "kind": "eliminateAll"
+  },
+  "player": [
+    [
+      3,
+      29
+    ],
+    [
+      2,
+      27
+    ],
+    [
+      5,
+      31
+    ],
+    [
+      3,
+      33
+    ]
+  ],
+  "pods": [
+    {
+      "id": "p1",
+      "at": [
+        12,
+        10
+      ],
+      "units": [
+        "drudge",
+        "lanceman"
+      ]
+    },
+    {
+      "id": "p2",
+      "at": [
+        28,
+        8
+      ],
+      "units": [
+        "lanceman"
+      ]
+    },
+    {
+      "id": "p3",
+      "at": [
+        28,
+        22
+      ],
+      "units": [
+        "drudge",
+        "lanceman"
+      ]
+    },
+    {
+      "id": "p4",
+      "at": [
+        33,
+        32
+      ],
+      "units": [
+        "warden",
+        "drudge"
+      ]
+    }
+  ],
+  "props": {
+    "stalls": 0,
+    "cars": 3,
+    "street": 12,
+    "walls": 6,
+    "trees": 16,
+    "hedges": 16
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "id": "hatfield-road-cemetery",
+  "name": "Hatfield Road Cemetery",
+  "brief": "Something is digging among the graves off Hatfield Road, looking for more of its own. Go in among the stones and stop them before anything else gets up.",
+  "win": "The ground is still again.",
+  "lose": "There are more of them among the stones than before.",
+  "centre": {
+    "lat": 51.75155,
+    "lon": -0.31915
+  },
+  "bearing": 0,
+  "width": 44,
+  "height": 44,
+  "paths": true,
+  "ground": "grass",
+  "seed": 1885,
+  "objective": {
+    "kind": "eliminateAll"
+  },
+  "player": [
+    [
+      14,
+      41
+    ],
+    [
+      16,
+      41
+    ],
+    [
+      12,
+      40
+    ],
+    [
+      18,
+      42
+    ]
+  ],
+  "pods": [
+    {
+      "id": "p1",
+      "at": [
+        10,
+        22
+      ],
+      "units": [
+        "drudge",
+        "lanceman"
+      ]
+    },
+    {
+      "id": "p2",
+      "at": [
+        33,
+        26
+      ],
+      "units": [
+        "lanceman"
+      ]
+    },
+    {
+      "id": "p3",
+      "at": [
+        20,
+        9
+      ],
+      "units": [
+        "drudge",
+        "lanceman"
+      ]
+    },
+    {
+      "id": "p4",
+      "at": [
+        34,
+        10
+      ],
+      "units": [
+        "warden",
+        "lanceman"
+      ]
+    }
+  ],
+  "props": {
+    "stalls": 0,
+    "cars": 0,
+    "street": 6,
+    "walls": 2,
+    "trees": 14,
+    "hedges": 6,
+    "graves": 130
+  }
+}

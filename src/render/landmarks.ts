@@ -71,6 +71,19 @@ export function cathedralTower(b: GeoBuilder, cx: number, cz: number, size: numb
   return h + 0.9;
 }
 
+/** St Peter's flint tower with its little spire, above a roof at height `base`. Returns the top. */
+export function churchTower(b: GeoBuilder, cx: number, cz: number, size: number, base: number): number {
+  const h = base + 5.2;
+  b.box(cx, 0, cz, size, h, size, FLINT);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) b.box(cx + (x * size) / 2, 0, cz + (z * size) / 2, 0.34, h + 0.35, 0.34, STONE);
+  b.box(cx, base + 1, cz, size + 0.12, 0.12, size + 0.12, STONE);
+  for (const k of [-1, 1]) onFaces(b, cx, cz, size, (k * size) / 6, base + 1.5, size * 0.16, 1.15, DARK);
+  onFaces(b, cx, cz, size + 0.03, 0, base + 0.25, size * 0.3, 0.62, 0xe3c169); // the clock
+  battlements(b, cx, cz, size, h, 5, STONE);
+  b.box(cx, h, cz, size * 0.3, 0.6, size * 0.3, LEAD).box(cx, h + 0.6, cz, size * 0.34, 1.5, size * 0.34, LEAD, { top: 0.04 });
+  return h + 2.1;
+}
+
 /** Columns and pediment on the old town hall's front, which faces north between x0 and x1. */
 export function townHallFront(b: GeoBuilder, x0: number, x1: number, z: number, depth: number, h: number): number {
   const cx = (x0 + x1) / 2;
@@ -140,4 +153,4 @@ export function breach(b: GeoBuilder, x0: number, z0: number, x1: number, z1: nu
   return 2.3;
 }
 
-export const LANDMARK_WALL = { clockTower: FLINT, cathedralTower: 0xb08468, townHall: STUCCO, train: 0x2f4a5c, breach: 0x4a4640 };
+export const LANDMARK_WALL = { clockTower: FLINT, cathedralTower: 0xb08468, townHall: STUCCO, train: 0x2f4a5c, breach: 0x4a4640, churchTower: 0x9b998f };

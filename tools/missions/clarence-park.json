@@ -1,0 +1,102 @@
+{
+  "id": "clarence-park",
+  "name": "Clarence Park",
+  "brief": "A patrol is cut off beyond Clarence Park with the only radio that reaches outside the city. Cross the park to the north-west gate and get them back on the air.",
+  "goal": "Reach the gate",
+  "win": "The radio crackles into life. Somebody outside is listening.",
+  "lose": "The patrol has gone quiet.",
+  "centre": {
+    "lat": 51.75335,
+    "lon": -0.3242
+  },
+  "bearing": 0,
+  "width": 44,
+  "height": 44,
+  "paths": true,
+  "ground": "grass",
+  "seed": 934,
+  "objective": {
+    "kind": "reachEvac",
+    "zone": "gate",
+    "turnLimit": 15
+  },
+  "player": [
+    [
+      36,
+      40
+    ],
+    [
+      38,
+      39
+    ],
+    [
+      34,
+      41
+    ],
+    [
+      39,
+      41
+    ]
+  ],
+  "pods": [
+    {
+      "id": "p1",
+      "at": [
+        30,
+        26
+      ],
+      "units": [
+        "drudge",
+        "lanceman"
+      ]
+    },
+    {
+      "id": "p2",
+      "at": [
+        14,
+        30
+      ],
+      "units": [
+        "lanceman",
+        "drudge"
+      ]
+    },
+    {
+      "id": "p3",
+      "at": [
+        20,
+        14
+      ],
+      "units": [
+        "warden"
+      ]
+    },
+    {
+      "id": "p4",
+      "at": [
+        8,
+        18
+      ],
+      "units": [
+        "drudge",
+        "lanceman"
+      ]
+    }
+  ],
+  "zones": {
+    "gate": [
+      2,
+      1,
+      10,
+      8
+    ]
+  },
+  "props": {
+    "stalls": 0,
+    "cars": 0,
+    "street": 10,
+    "walls": 3,
+    "trees": 22,
+    "hedges": 14
+  }
+}

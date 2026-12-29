@@ -1,0 +1,102 @@
+{
+  "id": "verulam-golf-course",
+  "name": "Verulam Golf Course",
+  "brief": "The road south runs along the far side of the golf course, and a convoy is waiting on it for a guide. Cross the fairways and bring the whole squad to the road before it has to leave.",
+  "goal": "Reach the road",
+  "win": "The convoy rolls into the city behind you.",
+  "lose": "The convoy could not wait any longer.",
+  "centre": {
+    "lat": 51.73622,
+    "lon": -0.32485
+  },
+  "bearing": 0,
+  "width": 44,
+  "height": 44,
+  "paths": true,
+  "ground": "grass",
+  "seed": 18,
+  "objective": {
+    "kind": "reachEvac",
+    "zone": "road",
+    "turnLimit": 15
+  },
+  "player": [
+    [
+      21,
+      3
+    ],
+    [
+      23,
+      3
+    ],
+    [
+      19,
+      2
+    ],
+    [
+      25,
+      4
+    ]
+  ],
+  "pods": [
+    {
+      "id": "p1",
+      "at": [
+        14,
+        18
+      ],
+      "units": [
+        "drudge",
+        "lanceman"
+      ]
+    },
+    {
+      "id": "p2",
+      "at": [
+        31,
+        20
+      ],
+      "units": [
+        "lanceman"
+      ]
+    },
+    {
+      "id": "p3",
+      "at": [
+        9,
+        29
+      ],
+      "units": [
+        "drudge"
+      ]
+    },
+    {
+      "id": "p4",
+      "at": [
+        24,
+        31
+      ],
+      "units": [
+        "warden",
+        "lanceman"
+      ]
+    }
+  ],
+  "zones": {
+    "road": [
+      14,
+      37,
+      30,
+      42
+    ]
+  },
+  "props": {
+    "stalls": 0,
+    "cars": 0,
+    "street": 2,
+    "walls": 0,
+    "trees": 18,
+    "hedges": 10,
+    "bunkers": 16
+  }
+}

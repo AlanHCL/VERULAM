@@ -1,0 +1,118 @@
+{
+  "id": "st-peters-church",
+  "name": "St Peter's Church",
+  "brief": "The bell at St Peter's has been ringing for help since dawn. Families are locked inside, and the Hollow are coming up through the churchyard from every side. Stand by the church door and hold it until the bell stops.",
+  "goal": "Hold the church door",
+  "win": "The Hollow have drawn back, and the bell is quiet at last.",
+  "lose": "The church door has given way.",
+  "centre": {
+    "lat": 51.75555,
+    "lon": -0.33506
+  },
+  "bearing": 0,
+  "width": 44,
+  "height": 44,
+  "paths": true,
+  "ground": "grass",
+  "seed": 211,
+  "objective": {
+    "kind": "defend",
+    "zone": "door",
+    "turns": 6
+  },
+  "player": [
+    [
+      7,
+      28
+    ],
+    [
+      6,
+      27
+    ],
+    [
+      8,
+      30
+    ],
+    [
+      6,
+      30
+    ]
+  ],
+  "pods": [
+    {
+      "id": "p1",
+      "at": [
+        24,
+        8
+      ],
+      "units": [
+        "drudge",
+        "lanceman"
+      ],
+      "wakes": 1
+    },
+    {
+      "id": "p2",
+      "at": [
+        8,
+        8
+      ],
+      "units": [
+        "drudge",
+        "drudge"
+      ],
+      "wakes": 2
+    },
+    {
+      "id": "p3",
+      "at": [
+        13,
+        41
+      ],
+      "units": [
+        "lanceman"
+      ],
+      "wakes": 3
+    },
+    {
+      "id": "p4",
+      "at": [
+        31,
+        40
+      ],
+      "units": [
+        "drudge",
+        "lanceman"
+      ],
+      "wakes": 4
+    }
+  ],
+  "zones": {
+    "door": [
+      5,
+      25,
+      12,
+      31
+    ]
+  },
+  "props": {
+    "stalls": 0,
+    "cars": 0,
+    "street": 8,
+    "walls": 2,
+    "trees": 14,
+    "hedges": 4,
+    "graves": 60
+  },
+  "landmarks": [
+    {
+      "kind": "churchTower",
+      "name": "St Peter's Church",
+      "levels": 2,
+      "at": {
+        "lat": 51.7555475,
+        "lon": -0.3350555
+      }
+    }
+  ]
+}

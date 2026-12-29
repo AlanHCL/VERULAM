@@ -291,8 +291,9 @@ export class Panel implements HudMirror {
   private drawMap(d: Dialog, nodes: MapNode[]): void {
     const { g } = this;
     this.text(d.title, M + 8, 48, 46, C.chalk, { font: SERIF, weight: 700 });
-    const [mx, my, mw] = [M, 84, 700];
-    const k = mw / CITY_W;
+    const [mx, my] = [M, 84];
+    const k = Math.min(700 / CITY_W, 500 / CITY_H); // clear of the buttons along the bottom
+    const mw = CITY_W * k;
     const mh = CITY_H * k;
     g.save();
     g.beginPath();

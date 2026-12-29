@@ -23,13 +23,13 @@ describe('campaign', () => {
       order.push(open()[0]!);
       c = settle(c, open()[0]!, won(c)).campaign;
     }
-    expect(order).toHaveLength(5);
+    expect(order).toHaveLength(DISTRICTS.length);
     expect(cityHeld(c)).toBe(true);
   });
 
   it('opens every district in explorer mode, and keeps what is won out of order', () => {
     let c = newCampaign();
-    expect(DISTRICTS.map((d) => districtState(c, d, true))).toEqual(Array(5).fill('open'));
+    expect(DISTRICTS.map((d) => districtState(c, d, true))).toEqual(Array(DISTRICTS.length).fill('open'));
     c = settle(c, 'city-station', won(c)).campaign;
     expect(DISTRICTS.filter((d) => districtState(c, d) !== 'locked').map((d) => d.id)).toEqual(['st-peters-street', 'city-station']);
   });

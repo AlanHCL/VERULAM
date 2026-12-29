@@ -6,7 +6,7 @@ import { Cover, Tile } from '../core';
 import type { MapGrid, SurfaceKind, Terrain, Vec2 } from '../core';
 import { buildingGroups, Fog } from './fog';
 import { GeoBuilder, hash01, shade } from './geo';
-import { breach, cathedralTower, clockTower, LANDMARK_WALL, townHallFront, train } from './landmarks';
+import { breach, cathedralTower, churchTower, clockTower, LANDMARK_WALL, townHallFront, train } from './landmarks';
 
 /** Height of one elevation level, in board units. */
 export const LEVEL = 0.8;
@@ -189,6 +189,7 @@ export class TerrainView {
     } else top = h + this.hippedRoof(b, set, h, roof);
 
     if (mark === 'cathedralTower') top = cathedralTower(b, cx, cy, 5.4, h);
+    if (mark === 'churchTower') top = churchTower(b, cx, cy, 4.4, h);
     if (mark === 'townHall') {
       // The porch is the part that sticks out furthest north.
       const porch = tiles.filter((i) => Math.floor(i / map.width) === y0).map((i) => i % map.width);
@@ -386,6 +387,16 @@ function propGeometry(style: string): BufferGeometry {
       if (tall) b.box(0, 0.72, 0, 1.04, 0.07, 0.45, 0xa35d46);
       break;
     }
+    case 'grave':
+      b.box(0, 0, 0.04, 0.6, 0.07, 0.42, 0x77746a)
+        .box(0, 0.07, -0.08, 0.46, 0.5, 0.14, 0xb4b1a6)
+        .box(0, 0.57, -0.08, 0.34, 0.12, 0.14, 0xb4b1a6, { top: 0.6 });
+      break;
+    case 'bunker': // half of one: sand behind a raised lip
+      b.box(0, 0, 0, 1.02, 0.08, 0.9, 0xd8c48c)
+        .box(0, 0, -0.38, 1.02, 0.46, 0.24, 0x6f8a46, { top: 0.82 })
+        .box(0, 0.08, -0.2, 0.98, 0.2, 0.14, 0xc9b378);
+      break;
     case 'bins':
       b.box(-0.22, 0, 0, 0.38, 0.6, 0.42, 0x3f5a45, { top: 1.12 })
         .box(-0.22, 0.6, 0, 0.46, 0.06, 0.5, 0x2c3f31)

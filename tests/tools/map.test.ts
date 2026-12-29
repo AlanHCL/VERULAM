@@ -136,7 +136,10 @@ const DIR = new URL('../../public/maps/', import.meta.url);
 const files = readdirSync(DIR).map((f) => JSON.parse(readFileSync(new URL(f, DIR), 'utf8')) as MissionFile);
 
 /** A squad with the experience it would have by the time each district opens. */
-const XP: Record<string, number> = { 'st-peters-street': 0, 'clock-tower': 5, 'cathedral-grounds': 8, 'verulamium-park': 14, 'city-station': 19 };
+const XP: Record<string, number> = {
+  'st-peters-street': 0, 'st-peters-church': 4, 'clock-tower': 5, 'cathedral-grounds': 8, 'victoria-playing-fields': 8,
+  'verulam-golf-course': 11, 'verulamium-park': 14, 'clarence-park': 13, 'hatfield-road-cemetery': 16, 'city-station': 19,
+};
 function seasoned(id: string): SquadMember[] {
   let c = newCampaign();
   c = { ...c, squad: c.squad.map((s) => ({ ...s, xp: XP[id]! })) };

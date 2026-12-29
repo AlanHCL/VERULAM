@@ -47,7 +47,7 @@ export interface PodSpawn {
   wakes?: number;
 }
 
-export type LandmarkKind = 'clockTower' | 'cathedralTower' | 'townHall' | 'train' | 'breach';
+export type LandmarkKind = 'clockTower' | 'cathedralTower' | 'townHall' | 'train' | 'breach' | 'churchTower';
 
 export interface BuildingInfo {
   levels: number;
@@ -61,7 +61,7 @@ export interface PropLook {
   x: number;
   y: number;
   /** Cars and stalls cover two tiles: each tile draws one half. */
-  style: 'car' | 'stall' | 'bins' | 'bench' | 'planter' | 'crates' | 'barrier' | 'tree' | 'hedge' | 'ruin';
+  style: 'car' | 'stall' | 'bins' | 'bench' | 'planter' | 'crates' | 'barrier' | 'tree' | 'hedge' | 'ruin' | 'grave' | 'bunker';
   /** Quarter turns anticlockwise seen from above. */
   turn: number;
   /** Full cover (tall) rather than half. */

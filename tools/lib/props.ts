@@ -15,6 +15,10 @@ export interface PropCounts {
   hedges?: number;
   /** Chunks of old Roman wall. */
   ruins?: number;
+  /** Headstones, in rows. */
+  graves?: number;
+  /** Sand bunkers on a golf course. */
+  bunkers?: number;
 }
 
 type Style = PropLook['style'];
@@ -119,6 +123,19 @@ export function placeProps(
   if (counts.ruins) rows('ruin', counts.ruins);
   if (counts.hedges) rows('hedge', counts.hedges);
 
+  let graves = counts.graves ?? 0;
+  for (const [x, y] of spots) {
+    if (graves <= 0) break;
+    if (x % 2 === 0 && y % 3 === 0 && isGrass(x, y) && free(x, y) && place({ x, y, style: 'grave', turn: 0, full: false })) graves--;
+  }
+  let bunkers = counts.bunkers ?? 0;
+  for (const [x, y] of spots) {
+    if (bunkers <= 0) break;
+    if (isGrass(x, y) && isGrass(x + 1, y) && free(x, y) && free(x + 1, y) && roomy(x, y, 3)) {
+      if (place({ x, y, style: 'bunker', turn: 0, full: false }, { x: x + 1, y, style: 'bunker', turn: 2, full: false })) bunkers--;
+    }
+  }
+
   const byRail = (x: number, y: number) => !none(x, y, 3, (a, b) => r.surface[at(a, b)] === 'rail');
 
   // Most cars are parked at the kerb, in line with it; the rest were left in the road.
@@ -155,6 +172,7 @@ export function placeProps(
     const pick = rnd();
     if (isRoad(x, y)) return place({ x, y, style: 'barrier', turn: 0, full: false });
     if (r.surface[at(x, y)] === 'rail') return place({ x, y, style: pick < 0.5 ? 'crates' : 'barrier', turn: 0, full: pick < 0.5 });
+    if (isGrass(x, y) && counts.graves && pick >= 0.3) return place({ x, y, style: 'grave', turn: 0, full: false });
     if (isGrass(x, y) && counts.hedges) return place({ x, y, style: pick < 0.35 ? 'tree' : 'hedge', turn: pick < 0.7 ? 0 : 1, full: pick < 0.35 });
     if (wall >= 0) {
       const bins = pick < 0.6;

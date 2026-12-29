@@ -803,7 +803,7 @@ dd {
 }
 @media (min-aspect-ratio: 11/10) {
   .front .sheet.wide {
-    width: min(62vw, 720px);
+    width: min(62vw, 720px, 78vh); /* leaves room for the buttons under the map */
     grid-template-rows: auto;
   }
 }
