@@ -49,14 +49,15 @@ export function createGame(map: MapGrid, setup: GameSetup): GameState {
 }
 
 /**
- * Turns easy mode on or off, at the start of a mission or part way through. Everybody's
- * health doubles, or halves again, keeping the same share of it.
+ * Turns easy mode on or off, at the start of a mission or part way through. The squad's
+ * health doubles, or halves again, keeping the same share of it. The Hollow's stays put.
  */
 export function withEasy(state: GameState, easy: boolean): GameState {
   if ((state.easy === true) === easy) return state;
   const s = structuredClone(state);
   const scale = (n: number) => (easy ? n * 2 : Math.ceil(n / 2));
   for (const u of Object.values(s.units)) {
+    if (u.faction !== 'player') continue;
     u.maxHp = scale(u.maxHp);
     u.hp = scale(u.hp);
   }

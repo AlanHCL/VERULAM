@@ -75,7 +75,7 @@ const CREDITS = `<ul>
 const TAGLINE = 'The dead legion of Roman Verulamium has risen. Hold the line at St Albans.';
 
 const OPTIONS_HELP = `<ul>
-  <li><b>Easy mode</b>: everyone has double health, the Hollow too, and the medic never runs out of medkits. The practice skirmish is always easy.</li>
+  <li><b>Easy mode</b>: your squad has double health and the medic never runs out of medkits. The practice skirmish is always easy.</li>
   <li><b>Explorer mode</b>: go to any district on the city map without taking the ones before it.</li>
 </ul>`;
 

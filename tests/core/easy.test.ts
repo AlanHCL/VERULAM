@@ -7,9 +7,9 @@ const heal = { type: 'heal', unitId: 'm', targetId: 'r' } as const;
 describe('easy mode', () => {
   const setup = () => game(OPEN, [unit('medic', 'm', 1, 1, { medkits: 0 }), unit('rifle', 'r', 2, 1, { hp: 3 }), unit('warden', 'w', 10, 10)]);
 
-  it('doubles the health of everybody, the Hollow too', () => {
+  it('doubles the health of the squad, not the Hollow', () => {
     const s = withEasy(setup().s, true);
-    expect([s.units.m!.hp, s.units.r!.hp, s.units.r!.maxHp, s.units.w!.maxHp]).toEqual([12, 6, 14, 24]);
+    expect([s.units.m!.hp, s.units.r!.hp, s.units.r!.maxHp, s.units.w!.maxHp]).toEqual([12, 6, 14, 12]);
     expect(withEasy(s, true)).toBe(s); // never doubled twice
   });
 

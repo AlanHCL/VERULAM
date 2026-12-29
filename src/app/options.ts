@@ -1,6 +1,6 @@
 // The player's choices on the Options page. Sound is kept by the mixer.
 export interface Options {
-  /** Double health for everybody, and the medic never runs out of medkits. */
+  /** Double health for the squad, and the medic never runs out of medkits. */
   easy: boolean;
   /** Every district can be played without taking the ones before it. */
   explorer: boolean;
