@@ -12,7 +12,7 @@ function offline(): Plugin {
     apply: 'build',
     generateBundle(_, bundle) {
       const shared = readdirSync('public', { recursive: true, withFileTypes: true })
-        .filter((f) => f.isFile())
+        .filter((f) => f.isFile() && !f.name.startsWith('banner-')) // the banner is for listings, not for play
         .map((f) => join(f.parentPath, f.name));
       const hash = createHash('sha256').update(readFileSync('index.html'));
       for (const f of shared) hash.update(f).update(readFileSync(f));
